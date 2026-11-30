@@ -121,3 +121,19 @@ Everything else in the app stays as it is (no new tabs, Make your own unchanged)
   he creates the Meta app and pastes the secret, Claude switches it on and tests with his page, then adds pilot testers.
   Backup if Meta requires business verification before test ads: Forsa requests partner access to the seller's page and
   ad account (seller taps Approve once in Facebook) and publishes on his page.
+
+- **Forsa ERP website (team only — plan for the pilot / traction phase, decided 30 Nov 2026).** "The company's brain":
+  one private website for Ahmed, the COO and the team (own login), built on the SAME database as the app so stock and
+  orders update automatically (it grows out of today's Admin page). Sections:
+  - **Partners:** factories, wholesalers, partner shops, product owners — contacts, deals, prices, what each supplies,
+    and a **backup (plan B) supplier for every product**.
+  - **Stock:** pieces left at each supplier / product owner / Forsa, low-stock alerts, updated by orders automatically.
+  - **Shipping:** the 2 shipping companies + plan-B companies — contacts, prices per governorate, delivery times, orders
+    handed over, delivered / returned / lost, cash each company holds for Forsa and when it is paid back.
+  - **Performance scores** for every shipping company and supplier (speed, delivered vs returned, lost/damaged, late or
+    missing stock, quality complaints, cash paid back on time) with warnings when a score drops → switch to plan B or
+    remove that supplier's products before sellers are hurt.
+  - **Money:** what Forsa owes suppliers and sellers, and what it is owed.
+  - **Investors & VCs:** everyone Forsa talks to, what was discussed, and which Forsa ideas were shared with each one.
+  - **Team goals & tasks:** goals (e.g. "talk to these 3 VCs this month") split into tasks, assigned to team members,
+    progress visible to everyone.
