@@ -4,9 +4,13 @@
 import React, { useMemo, useState } from 'react';
 import { useApp, go, Header, Button, Field, Spinner, ErrorBox, Icon, money, num, date, pname, imgSrc, latinDigits, useLoad } from '../core.jsx';
 import { GOVERNORATES } from '../lib/i18n.js';
-import { AD_AGES, AD_DAILY, AD_DAYS, AD_MIN_DAILY, AD_TONES, adMath } from '../lib/ads.js';
+import { AD_AGES, AD_MIN_DAILY, AD_TONES, EASY, adMath, recommendBudget } from '../lib/ads.js';
+const AD_MAX_DAILY = 1000; const AD_MAX_DAYS = 14;
 import * as api from '../lib/api.js';
 
+const dz = (t, lang, n) => (Number(n) === 1 ? t('oneDay') : t('nDays', { n: num(n, lang) }));
+const FIT_PILL = { strong: 'pill-delivered', good: 'pill-confirmed', weak: 'pill-cancelled' };
+const billingUrl = (acct) => `https://business.facebook.com/billing_hub/payment_settings/?asset_id=${String(acct || '').replace(/^act_/, '')}`;
 const STATUS_PILL = { draft: 'pill-pending', approved: 'pill-delivered', running: 'pill-confirmed', done: 'pill-delivered', stopped: 'pill-cancelled' };
 const errText = (t, e) => (e?.code === 'limit' ? t('adLimit') : e?.code === 'ai_unavailable' ? t('adUnavailable')
   : e?.code === 'price_below_min' || e?.message === 'price_below_min' ? t('adPriceLow') : e?.message || t('adUnavailable'));
@@ -112,7 +116,7 @@ function AdWizard({ data }) {
   const quota = useLoad(() => api.adQuota(), []);
   const [step, setStep] = useState(0);
   const [f, setF] = useState({ bizId: businesses[0]?.id || '', productId: '', price: '', goal: 'auto', governorates: [], ages: ['18-24', '25-34'], gender: 'all',
-    offer: '', notes: '', ad_lang: 'ar', daily: 150, days: 5 });
+    offer: '', notes: '', ad_lang: 'ar', daily: 150, days: 5, touched: false });
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState('');
   const [opts, setOpts] = useState(null); // the AI's 3 strategies, angles and tone
@@ -123,6 +127,12 @@ function AdWizard({ data }) {
   const hasSite = (sites.data || []).some((w) => w.business_id === f.bizId && w.status === 'approved' && w.published && w.slug);
   const price = Number(f.price) || 0;
   const math = product && price ? adMath(product, price) : null;
+  const rec = recommendBudget(math);
+  // Budget sliders start on the AI's recommendation until the seller moves them (or taps an easy start).
+  const bud = f.touched ? { daily: Number(f.daily) || AD_MIN_DAILY, days: Number(f.days) || 1 } : { daily: rec.daily, days: rec.days };
+  const sameAs = (x) => x && bud.daily === x.daily && bud.days === x.days;
+  const budgetMode = !f.touched || sameAs(rec) ? 'recommended' : Object.keys(EASY).find((k) => sameAs(EASY[k])) || 'custom';
+  const setBud = (patch) => set({ daily: bud.daily, days: bud.days, ...patch, touched: true });
   const set = (patch) => { setF((x) => ({ ...x, ...patch })); setErr(''); };
   const toggle = (k, v) => { setF((x) => ({ ...x, [k]: x[k].includes(v) ? x[k].filter((y) => y !== v) : [...x[k], v] })); setErr(''); };
 
@@ -151,11 +161,11 @@ function AdWizard({ data }) {
       if (price < (Number(product.min_price) || 0)) return t('adPriceLow') + ` (${money(product.min_price, lang)})`;
     }
     if (step === 3 && f.ages.length === 0) return t('adPickAge');
-    if (step === 5 && (Number(f.daily) || 0) < AD_MIN_DAILY) return t('adDailyMin', { n: num(AD_MIN_DAILY, lang) });
+    if (step === 5 && bud.daily < AD_MIN_DAILY) return t('adDailyMin', { n: num(AD_MIN_DAILY, lang) });
     if (step === 6 && !choice) return t('adPickStrategy');
     return '';
   }
-  const answers = () => ({ price, goal: f.goal, governorates: f.governorates, ages: f.ages, gender: f.gender, offer: f.offer, notes: f.notes, ad_lang: f.ad_lang, daily: Number(f.daily), days: Number(f.days) });
+  const answers = () => ({ price, goal: f.goal, governorates: f.governorates, ages: f.ages, gender: f.gender, offer: f.offer, notes: f.notes, ad_lang: f.ad_lang, budget_mode: budgetMode, daily: bud.daily, days: bud.days });
   async function next() {
     const e = check(); if (e) { setErr(e); return; }
     if (step < 5) { setStep(step + 1); window.scrollTo(0, 0); return; }
@@ -271,15 +281,39 @@ function AdWizard({ data }) {
 
       {step === 5 && (
         <div className="stack">
-          <h3 className="small">{t('adDaily')}</h3>
-          <div className="chips opt-chips" role="radiogroup" aria-label={t('adDaily')}>{AD_DAILY.map((d) => radio(Number(f.daily) === d, money(d, lang), () => set({ daily: d }), String(d)))}</div>
-          <Field id="ad-daily" label={t('adDailyOther')}><input id="ad-daily" type="number" inputMode="numeric" min={AD_MIN_DAILY} value={f.daily} onChange={(e) => set({ daily: latinDigits(e.target.value) })} /></Field>
-          <h3 className="small">{t('adDays')}</h3>
-          <div className="chips opt-chips" role="radiogroup" aria-label={t('adDays')}>{AD_DAYS.map((d) => radio(Number(f.days) === d, t('nDays', { n: num(d, lang) }), () => set({ days: d }), String(d)))}</div>
           <div className="ink-card">
             <span className="eyebrow">{t('adTotal')}</span>
-            <span className="big">{money((Number(f.daily) || 0) * (Number(f.days) || 0), lang)}</span>
-            <small>{t('adPaidByYou')}</small>
+            <span className="big" aria-live="polite">{money(bud.daily * bud.days, lang)}</span>
+            <small>{money(bud.daily, lang)} × {dz(t, lang, bud.days)} · {t('adPaidByYou')}</small>
+          </div>
+          <h3 className="wiz-sub">{t('budPlans')}</h3>
+          <p className="small muted">{t('budPlansLead')}</p>
+          <div className="list" role="radiogroup" aria-label={t('budPlans')}>
+            {[...Object.keys(EASY), 'recommended'].map((k) => {
+              const x = k === 'recommended' ? rec : EASY[k];
+              return (
+                <button type="button" key={k} role="radio" aria-checked={budgetMode === k} className={`card opt-card bud-card bud-${k}`}
+                  onClick={() => (k === 'recommended' ? set({ touched: false }) : setBud(x))}>
+                  <span className="row-between"><b>{t(`plan_${k}`)}</b>{k === 'recommended' && <span className="pill pill-delivered">{t('recommendedForYou')}</span>}</span>
+                  <span><b>{money(x.daily * x.days, lang)}</b>{lang === 'ar' ? '، ' : ' · '}{dz(t, lang, x.days)}{x.days > 1 ? ` (${money(x.daily, lang)} ${t('perDay')})` : ''}</span>
+                  <span className="small">{t(`plan_${k}_best`)}</span>
+                  <span className="small muted">{t(`plan_${k}_exp`)}</span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="small muted">{t('budEasyNote')}</p>
+          <div className="card stack bud-sliders">
+            <h3 className="small">{t('budOwn')}</h3>
+            <label htmlFor="ad-daily" className="row-between"><span className="small">{t('adDaily')}</span><b>{money(bud.daily, lang)}</b></label>
+            <input id="ad-daily" type="range" min={AD_MIN_DAILY} max={AD_MAX_DAILY} step="10" value={bud.daily} onChange={(e) => setBud({ daily: Number(e.target.value) })} />
+            <label htmlFor="ad-days" className="row-between"><span className="small">{t('adDays')}</span><b>{dz(t, lang, bud.days)}</b></label>
+            <input id="ad-days" type="range" min="1" max={AD_MAX_DAYS} step="1" value={bud.days} onChange={(e) => setBud({ days: Number(e.target.value) })} />
+            {budgetMode === 'custom' && <Button small variant="ghost" onClick={() => set({ touched: false })}>{t('budUseRec')}</Button>}
+          </div>
+          <div className="card stack bud-how">
+            <h3 className="small"><Icon name="bulb" size={16} /> {t('budHowTitle')}</h3>
+            <ul className="ticks small"><li><Icon name="check" size={16} />{t('budHow1')}</li><li><Icon name="check" size={16} />{t('budHow2')}</li><li><Icon name="check" size={16} />{t('budHow3')}</li></ul>
           </div>
           {quota.data != null && quota.data < 9999 && <p className="small muted">{t('adLeftToday', { n: num(quota.data, lang) })}</p>}
         </div>
@@ -287,6 +321,7 @@ function AdWizard({ data }) {
 
       {step === 6 && opts && choice && (
         <div className="stack">
+          {opts.diagnosis && <Diagnosis d={opts.diagnosis} />}
           {opts.from_history && <div className="card memory-line"><Icon name="bulb" /> <span className="small">{opts.from_history}</span></div>}
           <div className="list" role="radiogroup" aria-label={t('adStepStrategy')}>
             {opts.strategies.map((st, i) => (
@@ -316,6 +351,36 @@ function AdWizard({ data }) {
         {step > 0 && <Button variant="ghost" onClick={() => { setStep(step - 1); setErr(''); }}>{t('back')}</Button>}
         <Button onClick={next} disabled={step === 0 && mine.length === 0}>{step === 5 ? <><Icon name="sparkle" size={18} /> {t('adSeeStrategies')}</> : step === STEPS.length - 1 ? <><Icon name="sparkle" size={18} /> {t('adMake')}</> : t('next')}</Button>
       </div>
+    </div>
+  );
+}
+
+// The AI's honest read on the product before any ad (who buys, why it sells, ad fit).
+function Diagnosis({ d }) {
+  const { t } = useApp();
+  return (
+    <div className="card stack diag-card">
+      <div className="row-between"><h3>{t('adDiagnosis')}</h3><span className={`pill ${FIT_PILL[d.ad_fit] || 'pill-confirmed'}`}>{t(`fit_${d.ad_fit}`)}</span></div>
+      <dl className="kv">
+        {d.who_buys && <><dt>{t('diagWho')}</dt><dd>{d.who_buys}</dd></>}
+        {d.why_it_sells && <><dt>{t('diagWhy')}</dt><dd>{d.why_it_sells}</dd></>}
+      </dl>
+      <p className="small">{d.verdict}</p>
+    </div>
+  );
+}
+
+function ContentIdeas({ ideas }) {
+  const { t } = useApp();
+  return (
+    <div className="card stack content-ideas">
+      <h3>{t('adContentIdeas')}</h3>
+      <p className="small muted">{t('adContentIdeasLead')}</p>
+      <ol className="idea-list">
+        {ideas.map((c, i) => (
+          <li key={i}><span className="row-gap"><span className="pill pill-pending">{t(`fmt_${c.format}`)}</span> <b>{c.idea}</b></span>{c.how && <p className="small">{c.how}</p>}</li>
+        ))}
+      </ol>
     </div>
   );
 }
@@ -385,6 +450,7 @@ function AdPlanView({ id, notify }) {
       </div>
       {p.warning && <div className="card warn-card"><Icon name="alert" /> <span>{p.warning}</span></div>}
 
+      {p.diagnosis && <Diagnosis d={p.diagnosis} />}
       {p.from_history && <div className="card memory-line"><Icon name="bulb" /> <span className="small"><b>{t('fromMemory')}:</b> {p.from_history}</span></div>}
       <div className="card stack">
         <h3>{t('adStrategy')}: {p.strategy?.title || t(`adObj_${p.objective}`)}</h3>
@@ -397,10 +463,12 @@ function AdPlanView({ id, notify }) {
           <dt>{t('adAge')}</dt><dd>{num(a.age_min || 18, lang)}–{num(a.age_max || 65, lang)}</dd>
           <dt>{t('adGender')}</dt><dd>{t(`adGender_${a.gender || 'all'}`)}</dd>
           {(a.interests || []).length > 0 && <><dt>{t('adInterests')}</dt><dd>{a.interests.join(', ')}</dd></>}
-          <dt>{t('adBudget')}</dt><dd>{money(p.budget?.daily || 0, lang)} × {t('nDays', { n: num(p.budget?.days || 0, lang) })} = <b>{money(p.budget?.total || 0, lang)}</b></dd>
+          <dt>{t('adBudget')}</dt><dd>{money(p.budget?.daily || 0, lang)} × {dz(t, lang, p.budget?.days || 0)} = <b>{money(p.budget?.total || 0, lang)}</b>{['easy3', 'quick1', 'steady5', 'recommended'].includes(p.budget?.mode) && <> · <span className="small">{t(`budMode_${p.budget.mode}`)}</span></>}</dd>
           {p.link && <><dt>{t('adLink')}</dt><dd><code className="web-link">{p.link}</code></dd></>}
         </dl>
         {p.budget_advice && <p className="small">{p.budget_advice}</p>}
+        {['easy3', 'quick1', 'steady5'].includes(p.budget?.mode) && p.budget?.recommended && <p className="small muted">{t('budBetterHint', { n: money(p.budget.recommended.total, lang), d: num(p.budget.recommended.days, lang) })}</p>}
+        {p.algorithm && <p className="small"><b>{t('adAlgo')}:</b> {p.algorithm}</p>}
       </div>
 
       <div className="section-head"><h2>{t('adYourAds')}</h2></div>
@@ -409,6 +477,8 @@ function AdPlanView({ id, notify }) {
       </div>
       {ad && <AdPreview ad={ad} plan={p} />}
       {ad && <Button variant="ghost" small onClick={() => copy(`${ad.primary_text}\n\n${ad.headline}`, notify, t)}><Icon name="copy" size={16} /> {t('adCopyText')}</Button>}
+
+      {(p.content_ideas || []).length > 0 && <ContentIdeas ideas={p.content_ideas} />}
 
       {(p.tips || []).length > 0 && (
         <div className="card stack"><h3>{t('adTips')}</h3><ul className="ticks">{p.tips.map((x, i) => <li key={i}><Icon name="check" size={16} />{x}</li>)}</ul></div>
@@ -534,10 +604,11 @@ function LiveAd({ row: r, notify, onChange }) {
   const st = useLoad(() => api.metaStatus(), []);
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
+  const [errCode, setErrCode] = useState('');
   const p = r.plan || {}; const m = r.meta || {}; const res = r.results || {};
   const run = async (kind, fn, ok) => {
-    setBusy(kind); setErr('');
-    try { await fn(); if (ok) notify(ok); onChange(); } catch (e) { setErr(e.message); } finally { setBusy(''); }
+    setBusy(kind); setErr(''); setErrCode('');
+    try { await fn(); if (ok) notify(ok); onChange(); } catch (e) { setErrCode(e.code || ''); setErr(e.code === 'no_payment' ? t('fbNoPayment') : e.message); } finally { setBusy(''); }
   };
   if (st.loading) return <Spinner />;
   const conn = st.data?.connection; const link = (st.data?.links || []).find((l) => l.business_id === r.business_id);
@@ -553,11 +624,12 @@ function LiveAd({ row: r, notify, onChange }) {
         ) : (
           <>
             <p className="small">{t('fbPublishOn', { p: link.page_name, a: link.ad_account_name })}</p>
-            <p className="small muted">{t('fbPublishNote', { n: money(p.budget?.total || 0, lang), d: num(p.budget?.days || 0, lang) })}</p>
+            <p className="small muted">{t('fbPublishNote', { n: money(p.budget?.total || 0, lang), d: dz(t, lang, p.budget?.days || 0) })}</p>
+            <p className="small muted pay-note">{t('fbPayNote')} <a href={billingUrl(link.ad_account_id)} target="_blank" rel="noopener noreferrer">{t('fbPayCheck')}</a></p>
             <Button block disabled={!!busy} onClick={() => run('publish', () => api.publishAd(r.id), t('fbPublished'))}>{busy ? t('fbPublishing') : t('fbPublishNow')}</Button>
           </>
         )}
-        {err && <p className="form-error" role="alert">{err}</p>}
+        {err && <p className="form-error" role="alert">{err}{errCode === 'no_payment' && link && <> <a href={billingUrl(link.ad_account_id)} target="_blank" rel="noopener noreferrer">{t('fbPayFix')}</a></>}</p>}
       </div>
     );
   }
@@ -582,6 +654,7 @@ function LiveAd({ row: r, notify, onChange }) {
       </div>
       {res.cpa != null && <p className={`small ${good ? '' : 'form-error'}`}>{good ? t('liveGood', { b: money(be, lang) }) : t('liveBad', { b: money(be, lang) })}</p>}
       {msg && <p className="small muted">{t('liveMsgNote')}</p>}
+      {res.best_angle && (m.ads || []).filter((a) => Number(a.spend) > 0).length >= 2 && <p className="small ai-note"><Icon name="sparkle" size={14} /> {t('liveWinner', { a: res.best_angle })}</p>}
       {(m.ads || []).length > 0 && (
         <ul className="live-ads small">
           {m.ads.map((a) => <li key={a.id}><span>{a.angle}</span><span className={`pill ${a.status === 'PAUSED' ? 'pill-cancelled' : 'pill-delivered'}`}>{a.status === 'PAUSED' ? t('adPausedByAi') : t('adActive')}</span></li>)}

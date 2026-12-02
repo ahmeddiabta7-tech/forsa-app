@@ -25,6 +25,10 @@ const DEFAULT_VERSION = 'v24.0';
 const DEFAULT_APP_URL = 'https://ahmeddiabta7-tech.github.io/forsa-app/';
 const SCOPES = 'ads_management,ads_read,pages_show_list,pages_read_engagement,pages_manage_ads,business_management';
 const DAY = 864e5;
+const NO_PAYMENT = 'No balance or payment method in your Meta ad account. Add a card or balance in Meta billing, then publish again.';
+// Facebook says the ad account cannot pay (no card, no prepaid balance, unpaid bill, spend limit reached).
+export const isPaymentError = (e) => e?.code === 'meta' && (
+  /payment method|funding source|no valid funding|billing|insufficient (funds|balance)|prepaid balance|account spending limit|unsettled|outstanding balance/i.test(String(e.message || '')));
 const MSG_TO_ORDER = 0.3; // about 30% of message conversations become orders (Egypt e-commerce, playbook)
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 const uuid = (v) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v || ''));
@@ -225,6 +229,8 @@ export function createHandler({ url, anon, appId, appSecret, version = DEFAULT_V
     const fb = await sellerToken(token);
     const plan = row.plan || {};
     const acct = await graph(link.ad_account_id, { fields: 'currency,account_status,name', access_token: fb });
+    // 3 = unsettled (unpaid balance): tell the seller plainly to add money / a card.
+    if ([3, 8, 9].includes(acct.account_status)) return json(400, { code: 'no_payment', message: NO_PAYMENT });
     if (acct.account_status !== 1) return json(400, { code: 'account_inactive', message: 'Your ad account is not active. Check it on Facebook (payment method or a disabled account).' });
     if (acct.currency !== 'EGP') return json(400, { code: 'currency', message: `Your ad account uses ${acct.currency}. Forsa's AI needs an ad account in Egyptian pounds (EGP).` });
     const map = OBJECTIVE_MAP[plan.objective] || OBJECTIVE_MAP.messages;
@@ -265,6 +271,7 @@ export function createHandler({ url, anon, appId, appSecret, version = DEFAULT_V
       return json(200, { plan: saved });
     } catch (e) {
       if (campaignId) await graph(campaignId, { access_token: fb }, 'DELETE').catch(() => {}); // clean up a half-made campaign
+      if (isPaymentError(e)) return json(400, { code: 'no_payment', message: NO_PAYMENT });
       throw e;
     }
   }

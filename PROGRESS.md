@@ -300,3 +300,22 @@
 - `src/config.js` META_APP_ID set → Facebook card and publishing visible to sellers.
 - `supabase/meta_day.sql` run: cron job forsa-ad-review, 08:00 UTC (10:00 Cairo), active.
 - Still to do: live test ad with Ahmed's page + EGP ad account; add pilot testers in App roles; CONTACT_EMAIL.
+
+## v1.20 (3 Dec 2026) — smarter AI media buyer + easy-start budgets
+- **Playbook v2** (ad-agent): product diagnosis first (who buys, why it sells, ad fit strong/good/weak, honest verdict),
+  content ideas the seller can shoot with a phone (video/photo + tiny script), working with Meta's algorithm (broad
+  audience, one ad set, no edits in the first 3 days, Meta moves money to the winner), easy-start rules, daily report.
+- **AI output** now includes `diagnosis` (also on the strategy step), `content_ideas`, `algorithm`. Older plans still show.
+- **Budget step (teaching the beginner)**: total on top, then 4 budget plans with "Best for" / "What to expect":
+  Fast test EGP 100 in 1 day (1 strongest ad, messages), Easy start EGP 150 over 3 days (2 ads, messages), Steady start
+  EGP 350 over 5 days (2 ads), AI pick for your product (≈5 days, ~3× break-even, min EGP 100/day, 3 ads; selected by
+  default). Gentle note that a bigger budget over more days is recommended. Then Meta-style sliders (daily EGP 50–1000,
+  1–14 days) for an own budget + "Use the AI's budget", and a "How the budget works" tip card. Plan amounts are fixed
+  on the server (`EASY`), not trusted from the app.
+- **Publishing**: small note "make sure your Meta ad account has a card or balance" + "Check payment" link (Meta billing).
+  If the account is unsettled or Facebook refuses for payment → clear "No balance or payment method" message + fix link
+  (code `no_payment`), half-made campaign deleted.
+- **Live results**: "Winning ad now: …" line when 2+ ads have spent.
+- "1 day" wording everywhere (no "1 days"). EN + AR.
+- Tests: adtest (AI function, new cases), metatest (no_payment), v20 Playwright (budget choices, diagnosis, content ideas,
+  1/2/3 ads, payment note, no-balance error, winner line, Arabic) + v17/v19 updated for the new default budget.

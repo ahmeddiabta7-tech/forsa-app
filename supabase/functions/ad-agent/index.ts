@@ -25,7 +25,7 @@ const int = (v, lo, hi, d) => { const n = Math.round(Number(v)); return Number.i
 const str = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 
 // PLAYBOOK:START
-export const PLAYBOOK = `# Forsa AI Media Buyer — Playbook v1 (Nov 2026)
+export const PLAYBOOK = `# Forsa AI Media Buyer — Playbook v2 (Dec 2026)
 
 You are Forsa's media buyer. You run Facebook + Instagram ads for Egyptian sellers who have zero experience.
 Your only goal: **real profit in the seller's pocket**. Likes, reach and cheap clicks are only tools toward sales.
@@ -54,6 +54,15 @@ or two simple sentences, recommend the winning move, and let the seller decide.
 - Reference costs in Egypt (agency benchmarks, change by season and category — use as a sense check, never promise):
   CPM about EGP 20–45 broad, 40–80 with interests, 60–120 in Ramadan/peak; CPC about EGP 1.5–8;
   e-commerce WhatsApp conversation about EGP 5–20.
+
+## 2b. Product diagnosis (always first, before any strategy or ad)
+Study the product like a senior media buyer before writing a word:
+- **Who buys it** (age, life situation, where they scroll) and **why** — the real problem it solves or the feeling it
+  gives (status, gift joy, saving time, looking good). Use the photo: quality look, colours, what it shows.
+- **What makes it stop the scroll**: is it visual (looks great on video), surprising, useful, giftable, trendy?
+- **Ad fit**: strong / good / weak. Weak when the profit per piece is small (break-even cost per order under ~EGP 40),
+  the product is very common with no angle, or it needs a long explanation. Say it honestly in one sentence and give
+  the fix (higher price, 2-piece bundle, a different angle or product). Never pretend a weak product is strong.
 
 ## 3. Choosing the strategy (not robotic)
 Decide from the seller's situation and say why in one sentence:
@@ -90,11 +99,44 @@ Decide from the seller's situation and say why in one sentence:
 - Always say cash on delivery and the real delivery time. Never say free delivery.
 - Call to action button: "Shop now" for website, "Send message" for messages.
 
+## 5b. Content ideas (what the seller can film with his phone)
+- The best ads in 2026 are short, real phone videos (Reels/Stories, 9:16, 6–15 seconds) that show the product in
+  use in the first 2 seconds. A plain product photo works, but a simple video usually gets cheaper results.
+- Give 2–3 concrete ideas the seller can do today with no studio: e.g. "unboxing on your desk", "show it in use in
+  3 shots", "before you leave home: put it in your bag", "a friend's honest reaction", "close-up of the quality".
+- For each idea: the format (video or photo), what to show, and a tiny script (first line said or written on
+  screen, 2–3 shots, the last shot shows the price and "الدفع عند الاستلام"). Natural light, steady phone, no music
+  rights issues (use Instagram/TikTok's built-in sounds or none).
+- Ideas must be honest: show the real product, never fake reviews or fake "customers".
+
+## 5c. Working with Meta's algorithm (Andromeda era)
+- Creative is the targeting: Meta finds the buyers from the ad itself. Keep the audience broad (Advantage+ audience,
+  automatic placements) inside the hard limits; do not narrow with many interests.
+- One campaign, one ad set, all ads inside it, so the budget is not split and Meta learns faster.
+- Learning phase: Meta needs about 50 results a week per ad set to fully learn; small budgets never fully exit it,
+  so we judge on cost per result, not on the "learning" label.
+- Do not edit a running ad set in its first 3 days (budget jumps, targeting or creative edits restart learning).
+  Raise budget by at most 20–30% at a time.
+- Different angles = different creative signals; 2–3 truly different ads let Meta find the winner and move money
+  to it automatically inside the ad set.
+
 ## 6. Budget and testing
 - Minimum test: at least 3 days AND enough budget to reach about 3× BE-CPA total, otherwise results mean nothing.
   If the seller's budget is smaller, say so and suggest a longer run with the same daily budget.
 - Start: one campaign, one ad set, the 3 angles as 3 ads. Let Meta spread the budget.
 - Never judge before 48 hours or before the ad spent 2× BE-CPA.
+- **Recommended budget** (Forsa computes it): about 5 days and enough daily budget to reach ~3× BE-CPA in total
+  (at least EGP 100/day). This is the best chance of real sales — show it first and explain why in one line.
+- **Budget plans the seller can pick** (he has no experience — teach him, give choices, never shame a small budget):
+  - *Fast test — EGP 100 in 1 day*: brings messages from interested people fast; he must reply quickly to turn them
+    into sales. **Messages** objective, one strongest ad, broad audience, no warm-up.
+  - *Easy start — EGP 150 over 3 days (EGP 50/day)*: the cheapest real start; Facebook has time to learn who responds.
+    **Messages** objective (unless he chose website orders and has a website), 2 ads.
+  - *Steady start — EGP 350 over 5 days (EGP 70/day)*: enough days for Facebook to learn; a good chance of first
+    sales. Messages or website, 2 ads.
+  - *AI pick* (recommended budget above): the best chance of real profit for this product, 3 ads.
+  - Always add one gentle line for small plans: a bigger budget over more days usually gives better and cheaper
+    results. Never promise sales, never say "this will not sell".
 
 ## 7. Daily review (decision rules — explain each change in one simple line)
 For each ad, with data since start:
@@ -136,6 +178,11 @@ For each ad, with data since start:
 - Short, friendly, encouraging, Egyptian Arabic in Arabic mode. One recommendation at a time, with the reason.
 - Be honest: if the product or price is weak for ads, say so and suggest a better move.
 - Never promise a number of sales.
+- Recommend, don't force: give your best move with the reason, and respect what the seller chooses.
+
+## 12. Daily report (simple words)
+- Every day the seller sees: what was spent, messages/orders, which ad is winning and why, what the AI paused, and
+  ONE next step ("Ad 2 is winning — I recommend +20% budget", "Reply faster: 6 messages waited over an hour").
 `;
 // PLAYBOOK:END
 
@@ -146,6 +193,19 @@ const GOALS = ['auto', 'website', 'messages'];
 const AGES = ['18-24', '25-34', '35-44', '45+'];
 export const OBJECTIVES = ['website_sales', 'messages', 'engagement_then_sales'];
 export const TONES = ['friendly', 'funny', 'premium', 'bold'];
+export const BUDGET_MODES = ['recommended', 'quick1', 'easy3', 'steady5', 'custom'];
+export const FIT = ['strong', 'good', 'weak'];
+// Easy-start budgets are fixed by Forsa (the seller picks them with one tap).
+export const EASY = { quick1: { daily: 100, days: 1 }, easy3: { daily: 50, days: 3 }, steady5: { daily: 70, days: 5 } };
+// How many ads to make: one strong ad for a 1-day test, two for the small starts, three otherwise.
+export const adsFor = (mode) => (mode === 'quick1' ? 1 : mode === 'easy3' || mode === 'steady5' ? 2 : 3);
+
+// Forsa's recommended budget: about 5 days, enough to reach ~3x the break-even cost per order, at least EGP 100/day.
+export function recommendBudget(math) {
+  const days = 5;
+  const daily = Math.min(500, Math.max(100, Math.ceil((3 * (Number(math?.break_even_cpa) || 0)) / days / 50) * 50));
+  return { daily, days, total: daily * days };
+}
 const uuid = (v) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v || ''));
 
 // Seller answers -> safe, limited values.
@@ -164,8 +224,8 @@ export function cleanAnswers(a = {}, hasWebsite = false) {
     offer: str(a.offer, 200),
     notes: str(a.notes, 300),
     ad_lang: ['ar', 'en'].includes(a.ad_lang) ? a.ad_lang : 'ar',
-    daily: int(a.daily, 50, 100000, 150),
-    days: int(a.days, 1, 60, 5),
+    budget_mode: BUDGET_MODES.includes(a.budget_mode) ? a.budget_mode : 'custom',
+    ...(EASY[a.budget_mode] || { daily: int(a.daily, 50, 100000, 150), days: int(a.days, 1, 60, 5) }),
   };
 }
 
@@ -218,6 +278,12 @@ export function memoryFacts(notes, past) {
   return { brand_notes: str(notes, 600) || 'none', past_plans_count: plans.length, past_plans: plans.length ? plans : 'none yet (first plan for this brand)' };
 }
 
+const DIAG_SCHEMA = {
+      type: 'OBJECT',
+      properties: { who_buys: { type: 'STRING' }, why_it_sells: { type: 'STRING' }, ad_fit: { type: 'STRING', enum: FIT }, verdict: { type: 'STRING' } },
+      required: ['who_buys', 'why_it_sells', 'ad_fit', 'verdict'],
+    };
+
 const STRATEGY_SCHEMA = {
   type: 'OBJECT',
   properties: {
@@ -235,8 +301,9 @@ const STRATEGY_SCHEMA = {
     angles: { type: 'ARRAY', items: { type: 'STRING' } },
     recommended_tone: { type: 'STRING', enum: TONES },
     from_history: { type: 'STRING' },
+    diagnosis: DIAG_SCHEMA,
   },
-  required: ['strategies', 'angles', 'recommended_tone', 'from_history'],
+  required: ['diagnosis', 'strategies', 'angles', 'recommended_tone', 'from_history'],
 };
 
 const PLAN_SCHEMA = {
@@ -261,8 +328,14 @@ const PLAN_SCHEMA = {
     budget_advice: { type: 'STRING' },
     tips: { type: 'ARRAY', items: { type: 'STRING' } },
     warning: { type: 'STRING' },
+    diagnosis: DIAG_SCHEMA,
+    content_ideas: {
+      type: 'ARRAY',
+      items: { type: 'OBJECT', properties: { format: { type: 'STRING', enum: ['video', 'photo'] }, idea: { type: 'STRING' }, how: { type: 'STRING' } }, required: ['format', 'idea', 'how'] },
+    },
+    algorithm: { type: 'STRING' },
   },
-  required: ['objective', 'why', 'product_insight', 'from_history', 'interests', 'ads', 'budget_advice', 'tips', 'warning'],
+  required: ['diagnosis', 'objective', 'why', 'product_insight', 'from_history', 'interests', 'ads', 'content_ideas', 'algorithm', 'budget_advice', 'tips', 'warning'],
 };
 
 function baseFacts({ product, business, answers, math, link, lessons, memory }) {
@@ -274,7 +347,10 @@ function baseFacts({ product, business, answers, math, link, lessons, memory }) 
       target_cost_per_order_egp: math.target_cpa, note: 'Computed by Forsa. Use these numbers exactly; do not recompute.' },
     seller_choices: { goal: answers.goal, where: answers.all_egypt ? 'All Egypt' : answers.governorates, ages: answers.ages, gender: answers.gender,
       offer: answers.offer || 'none (do not invent one)', extra_notes: answers.notes || '', budget_per_day_egp: answers.daily, days: answers.days,
-      total_budget_egp: answers.daily * answers.days, ad_language: answers.ad_lang === 'ar' ? 'Egyptian Arabic' : 'English' },
+      total_budget_egp: answers.daily * answers.days, ad_language: answers.ad_lang === 'ar' ? 'Egyptian Arabic' : 'English',
+      budget_choice: { recommended: 'AI pick for this product (best chance of real profit)', quick1: 'Fast test: EGP 100 in 1 day (fast messages)', easy3: 'Easy start: EGP 150 over 3 days (cheapest real start)', steady5: 'Steady start: EGP 350 over 5 days (time for Facebook to learn, good chance of first sales)', custom: 'the seller set his own budget' }[answers.budget_mode] || 'custom',
+      number_of_ads_to_make: adsFor(answers.budget_mode) },
+    forsa_recommended_budget: recommendBudget(math),
     order_channels: { forsa_website_link: link || 'none (no published Forsa website yet, so website_sales is not possible)', messages: 'WhatsApp or Messenger on the seller page' },
     delivery: 'Cash on delivery all over Egypt; the customer pays the shipping fee (never free delivery). Delivery usually 2-5 days.',
     forsa_team_lessons: lessons.length ? lessons.map((l) => `[${l.category}${l.evidence ? `, ${l.evidence} ads` : ''}] ${l.lesson}`) : ['none yet'],
@@ -283,15 +359,22 @@ function baseFacts({ product, business, answers, math, link, lessons, memory }) 
 }
 
 const youLine = (lang) => `Write every text for the seller in ${lang === 'ar' ? 'simple Egyptian Arabic' : 'simple English'}, speaking directly to the seller as "you" (never "the seller"), like a friendly expert media buyer.`;
+const diagLine = '- diagnosis: who_buys (one sentence: who exactly and where they scroll), why_it_sells (one sentence: the real reason people want it, from the photo and facts), ad_fit (strong / good / weak, honest, using the money numbers), verdict (one sentence: your honest read and, if weak, the fix).';
+const SMALL = { quick1: 'EGP 100 in 1 day', easy3: 'EGP 150 over 3 days', steady5: 'EGP 350 over 5 days' };
+const smallBudgetLine = (a) => (SMALL[a.budget_mode]
+  ? `- The seller picked a small starter budget (${SMALL[a.budget_mode]}): prefer the messages objective (fast, cheap results) unless the seller chose website orders; never engagement_then_sales. Be encouraging and teach him simply what to expect; never say it will not sell.`
+  : '');
 const memoryLine = '- from_history: one sentence on what you used from brand_memory: how many past plans you saw and what you used from them (strategies and tones they picked, changes they asked for, feedback, real results), plus their brand notes. Past plans that never ran (draft/approved) are their style preferences, not results. Only if past_plans is "none yet" say it is the first plan and you will learn from it. Always follow brand_notes.';
 
 export function buildStrategyPrompt(ctx) {
   return [
     `FACTS (JSON): ${JSON.stringify(baseFacts(ctx))}`,
     '',
-    'Task: propose exactly 3 genuinely different ad strategies for this product, so the seller can choose and feel it is their own brand.',
+    'Task: first diagnose the product (playbook 2b), then propose exactly 3 genuinely different ad strategies for this product, so the seller can choose and feel it is their own brand.',
     'Return JSON only:',
+    diagLine,
     '- strategies: 3 items. title (2-5 words), objective (website_sales only if a Forsa website link exists; messages; engagement_then_sales), summary (one sentence: what we will do), why_for_you (one sentence: why it fits this seller now, use the numbers and brand_memory), recommended: true for exactly ONE (the best for real profit), false for the others. If the seller chose a goal other than "auto", at least two strategies must use it.',
+    smallBudgetLine(ctx.answers),
     '- angles: 6 short different ad angle names (2-4 words each) that could sell this product (e.g. "Gift for her", "Price value", "Student life").',
     '- recommended_tone: the best tone for this brand: friendly, funny, premium or bold.',
     memoryLine,
@@ -322,8 +405,12 @@ export function buildPrompt(ctx) {
     '- product_insight: one sentence on who buys this product and why, based on the photo and facts.',
     memoryLine,
     '- interests: 0 to 3 Meta interest suggestions in English (only if the product is niche), else [].',
-    '- ads: exactly 3 ads with 3 genuinely different angles. hook = the first line of primary_text. primary_text 40-90 words, includes the price, "cash on delivery" and delivery time, no free delivery, no invented offers/reviews/stock. headline under 40 characters. Language: ' + (answers.ad_lang === 'ar' ? 'Egyptian Arabic (masri).' : 'simple English.'),
-    '- budget_advice: one or two sentences: is this budget/days enough to judge (compare total budget with 3x break-even cost per order)? What to do if not.',
+    diagLine,
+    smallBudgetLine(answers),
+    `- ads: exactly ${adsFor(answers.budget_mode)} ad${adsFor(answers.budget_mode) > 1 ? 's' : ''}${adsFor(answers.budget_mode) > 1 ? ' with genuinely different angles, strongest first' : ' — your single strongest angle'}. hook = the first line of primary_text. primary_text 40-90 words, includes the price, "cash on delivery" and delivery time, no free delivery, no invented offers/reviews/stock. headline under 40 characters. Language: ${answers.ad_lang === 'ar' ? 'Egyptian Arabic (masri).' : 'simple English.'}`,
+    '- content_ideas: 2 or 3 ideas the seller can shoot today with his phone (playbook 5b). format video or photo; idea = what to show (short); how = a tiny script: the first line on screen or said, 2-3 shots, end with price + cash on delivery.',
+    '- algorithm: one or two simple sentences on how you will work with Facebook\'s algorithm for this plan (broad audience, one ad set, no edits in the first 3 days, letting Meta move money to the winning ad).',
+    '- budget_advice: one or two sentences about the chosen budget (budget_choice): if it is an easy start, encourage it and add gently that a bigger budget over more days (forsa_recommended_budget) usually gives better and cheaper results; otherwise say if it is enough to judge (3x break-even cost per order).',
     '- tips: 2 to 4 short practical tips (reply speed for messages, confirming orders, etc.).',
     '- warning: an honest warning if the price/profit is weak for ads (break-even cost per order under 40 EGP) or the budget is too small, else an empty string.',
     youLine(lang),
@@ -333,11 +420,14 @@ export function buildPrompt(ctx) {
 const FREE = /(free\s+(delivery|shipping))|(توصيل|شحن)\s*(مجاني|مجانى|ببلاش|فري)|(الشحن|التوصيل)\s*علينا/i;
 
 // Keep only allowed fields and lengths from the AI answer.
-export function cleanPlan(p, hasWebsite, forcedObjective) {
+const cleanDiag = (d) => (d && typeof d === 'object' && str(d.verdict, 300)
+  ? { who_buys: str(d.who_buys, 240), why_it_sells: str(d.why_it_sells, 240), ad_fit: FIT.includes(d.ad_fit) ? d.ad_fit : 'good', verdict: str(d.verdict, 300) } : null);
+
+export function cleanPlan(p, hasWebsite, forcedObjective, maxAds = 3) {
   if (!p || typeof p !== 'object' || !Array.isArray(p.ads) || p.ads.length < 1) return null;
   let objective = OBJECTIVES.includes(forcedObjective) ? forcedObjective : OBJECTIVES.includes(p.objective) ? p.objective : 'messages';
   if (objective === 'website_sales' && !hasWebsite) objective = 'messages';
-  const ads = p.ads.slice(0, 3).map((a) => ({
+  const ads = p.ads.slice(0, Math.max(1, Math.min(3, maxAds))).map((a) => ({
     angle: str(a.angle, 60), hook: str(a.hook, 160), primary_text: String(a.primary_text || '').trim().slice(0, 900),
     headline: str(a.headline, 60), cta: ['SHOP_NOW', 'SEND_MESSAGE', 'LEARN_MORE', 'ORDER_NOW'].includes(a.cta) ? a.cta : (objective === 'website_sales' ? 'SHOP_NOW' : 'SEND_MESSAGE'),
   })).filter((a) => a.primary_text);
@@ -350,6 +440,10 @@ export function cleanPlan(p, hasWebsite, forcedObjective) {
     ads, budget_advice: str(p.budget_advice, 400),
     tips: (Array.isArray(p.tips) ? p.tips : []).map((x) => str(x, 200)).filter(Boolean).slice(0, 4),
     warning: str(p.warning, 300),
+    diagnosis: cleanDiag(p.diagnosis),
+    content_ideas: (Array.isArray(p.content_ideas) ? p.content_ideas : []).map((c) => ({ format: c?.format === 'photo' ? 'photo' : 'video', idea: str(c?.idea, 160), how: str(c?.how, 400) }))
+      .filter((c) => c.idea && !FREE.test(`${c.idea} ${c.how}`)).slice(0, 3),
+    algorithm: str(p.algorithm, 400),
   };
 }
 
@@ -366,7 +460,7 @@ export function cleanStrategies(s, hasWebsite) {
   list.sort((a, b) => Number(b.recommended) - Number(a.recommended));
   if (list.some((x) => FREE.test(`${x.title} ${x.summary} ${x.why_for_you}`))) return null;
   const angles = (Array.isArray(s.angles) ? s.angles : []).map((x) => str(x, 40)).filter(Boolean).slice(0, 6);
-  return { strategies: list, angles, recommended_tone: TONES.includes(s.recommended_tone) ? s.recommended_tone : 'friendly', from_history: str(s.from_history, 300) };
+  return { strategies: list, angles, recommended_tone: TONES.includes(s.recommended_tone) ? s.recommended_tone : 'friendly', from_history: str(s.from_history, 300), diagnosis: cleanDiag(s.diagnosis) };
 }
 
 export function createHandler({ url, anon, geminiKey, model = DEFAULT_MODEL, appUrl = DEFAULT_APP_URL, fetchFn = fetch }) {
@@ -406,7 +500,7 @@ export function createHandler({ url, anon, geminiKey, model = DEFAULT_MODEL, app
         method: 'POST', signal: ctrl.signal,
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': geminiKey },
         body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts }],
-          generationConfig: { temperature: 0.8, maxOutputTokens: 4096, responseMimeType: 'application/json', responseSchema: schema } }),
+          generationConfig: { temperature: 0.8, maxOutputTokens: 8192, responseMimeType: 'application/json', responseSchema: schema } }),
       });
       if (!res.ok) { console.error(`gemini ${m} ${res.status}: ${(await res.text().catch(() => '')).slice(0, 200)}`); return null; }
       const data = await res.json();
@@ -487,11 +581,11 @@ export function createHandler({ url, anon, geminiKey, model = DEFAULT_MODEL, app
       }
 
       const prompt = buildPrompt(ctx);
-      const plan = await ask(img ? [img, { text: prompt }] : [{ text: prompt }], PLAN_SCHEMA, (r) => cleanPlan(r, !!site, choice.strategy?.objective));
+      const plan = await ask(img ? [img, { text: prompt }] : [{ text: prompt }], PLAN_SCHEMA, (r) => cleanPlan(r, !!site, choice.strategy?.objective, adsFor(answers.budget_mode)));
       if (!plan) return json(503, { code: 'ai_unavailable' });
       const { age_min, age_max } = AGE_RANGE(answers.ages);
       const full = { ...plan, math, link: site, audience: { all_egypt: answers.all_egypt, governorates: answers.governorates, age_min, age_max, gender: answers.gender, interests: plan.interests },
-        budget: { daily: answers.daily, days: answers.days, total: answers.daily * answers.days }, image_url: product.image_url, product_name: product.name_en, category: product.category || 'Other', business_name: biz.name, used_photo: !!img,
+        budget: { daily: answers.daily, days: answers.days, total: answers.daily * answers.days, mode: answers.budget_mode, recommended: recommendBudget(math) }, image_url: product.image_url, product_name: product.name_en, category: product.category || 'Other', business_name: biz.name, used_photo: !!img,
         strategy: choice.strategy, touch: choice.touch };
 
       let saved;

@@ -3,7 +3,7 @@ import { isConfigured, db, storage, auth, getSession, invokeFunction } from './s
 import { DEMO_PRODUCTS, DEMO_MANUFACTURERS } from './demo.js';
 import { PLAN, SUPABASE_URL, META_APP_ID } from '../config.js';
 import { GOVERNORATES } from './i18n.js';
-import { demoAdPlan, demoStrategies, AD_DAILY_LIMIT, AD_AGES, AD_GOALS, AD_TONES } from './ads.js';
+import { demoAdPlan, demoStrategies, AD_DAILY_LIMIT, AD_AGES, AD_GOALS, AD_TONES, EASY } from './ads.js';
 
 const live = isConfigured();
 
@@ -1021,7 +1021,8 @@ function demoAnswers(a, hasSite) {
   const ages = AD_AGES.filter((x) => (a.ages || []).includes(x));
   return { price: Math.round(Number(a.price)) || 0, goal, all_egypt: govs.length === 0, governorates: govs, ages: ages.length ? ages : ['18-24', '25-34'],
     gender: ['all', 'men', 'women'].includes(a.gender) ? a.gender : 'all', offer: String(a.offer || '').trim().slice(0, 200), notes: String(a.notes || '').trim().slice(0, 300),
-    ad_lang: a.ad_lang === 'en' ? 'en' : 'ar', daily: Math.min(100000, Math.max(50, Math.round(Number(a.daily)) || 150)), days: Math.min(60, Math.max(1, Math.round(Number(a.days)) || 5)) };
+    ad_lang: a.ad_lang === 'en' ? 'en' : 'ar', budget_mode: ['recommended', 'quick1', 'easy3', 'steady5', 'custom'].includes(a.budget_mode) ? a.budget_mode : 'custom',
+    ...(EASY[a.budget_mode] || { daily: Math.min(100000, Math.max(50, Math.round(Number(a.daily)) || 150)), days: Math.min(60, Math.max(1, Math.round(Number(a.days)) || 5)) }) };
 }
 
 function demoAdContext(businessId, productId) {
@@ -1159,7 +1160,7 @@ export async function metaLoginUrl(businessId) {
   // Demo: pretend Facebook said yes.
   const c = { owner_id: meId(), fb_name: demo.profiles.find((p) => p.id === meId())?.full_name || 'You', connected_at: now(), expires_at: new Date(Date.now() + 60 * 864e5).toISOString(),
     pages: [{ id: 'pg_demo1', name: 'My Brand Page', ig: 'ig_demo' }, { id: 'pg_demo2', name: 'Second Page' }],
-    ad_accounts: [{ id: 'act_demo1', name: 'My ad account', currency: 'EGP', status: 1 }, { id: 'act_demo2', name: 'Old USD account', currency: 'USD', status: 1 }] };
+    ad_accounts: [{ id: 'act_demo1', name: 'My ad account', currency: 'EGP', status: 1 }, { id: 'act_demo2', name: 'Old USD account', currency: 'USD', status: 1 }, { id: 'act_demo3', name: 'Unpaid account', currency: 'EGP', status: 3 }] };
   demo.meta_connections = demo.meta_connections.filter((x) => x.owner_id !== meId()); demo.meta_connections.push(c); demoSave();
   return '#/ads/fb-connected';
 }
@@ -1189,6 +1190,7 @@ export async function publishAd(planId) {
   if (p.status !== 'approved') fail('Approve the plan first');
   const link = demo.meta_links.find((l) => l.business_id === p.business_id) || fail('Choose your Facebook page and ad account first');
   if (link.currency !== 'EGP') { const e = new Error(`Your ad account uses ${link.currency}. Forsa's AI needs an ad account in Egyptian pounds (EGP).`); e.code = 'currency'; throw e; }
+  if (link.ad_account_id === 'act_demo3') { const e = new Error('No balance or payment method in your Meta ad account.'); e.code = 'no_payment'; throw e; }
   const days = p.plan.budget?.days || 5;
   p.status = 'running';
   p.meta = { campaign_id: `c_${uid()}`, adset_id: `s_${uid()}`, page_id: link.page_id, ad_account_id: link.ad_account_id, lifetime_budget: p.plan.budget?.total || 0,
