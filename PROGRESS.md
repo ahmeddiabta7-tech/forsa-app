@@ -291,3 +291,12 @@
 - New-order notifications; courier integration.
 - AI advisor (Gemini free tier through a Supabase Edge Function, daily limit per seller).
 - App Store / Google Play wrapping.
+
+## Meta day (3 Dec 2026) — Facebook publishing switched ON
+- Meta app "Forsa" App ID 4311079269028144 (development mode). Basic settings: privacy/terms/data-deletion URLs, category saved.
+- Facebook Login for Business: redirect URI `https://zkmbifplbpvwlvzbpnqc.supabase.co/functions/v1/meta-ads/callback` saved (Meta validator: valid). Client + Web OAuth on, HTTPS enforced, strict mode.
+- Login configuration "Forsa AI ads" (user access token), ID 927682303672479: ads_management, ads_read, business_management, pages_read_engagement, pages_show_list. (`pages_manage_ads` is not offered for this app type; to be confirmed by the live test.)
+- Supabase secrets set: META_APP_ID, META_LOGIN_CONFIG_ID (Claude), META_APP_SECRET (Ahmed). meta-ads now answers (no more meta_not_ready).
+- `src/config.js` META_APP_ID set → Facebook card and publishing visible to sellers.
+- `supabase/meta_day.sql` run: cron job forsa-ad-review, 08:00 UTC (10:00 Cairo), active.
+- Still to do: live test ad with Ahmed's page + EGP ad account; add pilot testers in App roles; CONTACT_EMAIL.

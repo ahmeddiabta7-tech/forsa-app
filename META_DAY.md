@@ -10,7 +10,7 @@ Everything is built, tested and already deployed (switched off). This is the onl
 2. In the app: add the **Facebook Login for Business** product (it may already be added by the use case).
    - Settings → **Valid OAuth Redirect URIs**:
      `https://zkmbifplbpvwlvzbpnqc.supabase.co/functions/v1/meta-ads/callback`
-   - If it asks to create a **Configuration**: choose *User access token*, add the permissions
+   - DONE: configuration "Forsa AI ads" ID 927682303672479 (pages_manage_ads not offered). If it asks to create a **Configuration**: choose *User access token*, add the permissions
      `ads_management, ads_read, pages_show_list, pages_read_engagement, pages_manage_ads, business_management`,
      save, and copy the **Configuration ID** (not secret).
 3. **App settings → Basic**

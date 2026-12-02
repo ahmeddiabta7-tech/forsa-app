@@ -6,7 +6,7 @@ export const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiO
 // Where sellers send Make-your-own payments (deposit / rest). Replace with Forsa's real receiving details.
 // Forsa's Meta (Facebook) app ID. Empty = the Facebook connection + automatic publishing stay switched off.
 // Filled on "Meta day" (it is not secret; the app SECRET goes only into Supabase secrets).
-export const META_APP_ID = '';
+export const META_APP_ID = '4311079269028144';
 
 // Public contact for privacy / data-deletion requests (shown on #/privacy, #/terms, #/data-deletion). Ahmed to confirm.
 export const CONTACT_EMAIL = '';
