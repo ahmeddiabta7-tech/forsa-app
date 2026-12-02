@@ -303,7 +303,7 @@
 
 ## v1.20 (3 Dec 2026) — smarter AI media buyer + easy-start budgets
 - **Playbook v2** (ad-agent): product diagnosis first (who buys, why it sells, ad fit strong/good/weak, honest verdict),
-  content ideas the seller can shoot with a phone (video/photo + tiny script), working with Meta's algorithm (broad
+  OPTIONAL content ideas (only if the seller buys one piece; the ad itself uses the Forsa product photo), working with Meta's algorithm (broad
   audience, one ad set, no edits in the first 3 days, Meta moves money to the winner), easy-start rules, daily report.
 - **AI output** now includes `diagnosis` (also on the strategy step), `content_ideas`, `algorithm`. Older plans still show.
 - **Budget step (teaching the beginner)**: total on top, then 4 budget plans with "Best for" / "What to expect":

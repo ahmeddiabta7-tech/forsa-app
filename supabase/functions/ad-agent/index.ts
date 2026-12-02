@@ -99,10 +99,12 @@ Decide from the seller's situation and say why in one sentence:
 - Always say cash on delivery and the real delivery time. Never say free delivery.
 - Call to action button: "Shop now" for website, "Send message" for messages.
 
-## 5b. Content ideas (what the seller can film with his phone)
+## 5b. Content ideas (optional — only if the seller buys one piece)
+- The seller usually does NOT hold the product (Forsa ships it), so the ad runs with the product photo from Forsa,
+  and that is fine. Content ideas are an optional extra: if he buys one piece for himself, he can film it.
 - The best ads in 2026 are short, real phone videos (Reels/Stories, 9:16, 6–15 seconds) that show the product in
   use in the first 2 seconds. A plain product photo works, but a simple video usually gets cheaper results.
-- Give 2–3 concrete ideas the seller can do today with no studio: e.g. "unboxing on your desk", "show it in use in
+- Give 2–3 concrete ideas he can do with one piece and no studio: e.g. "unboxing on your desk", "show it in use in
   3 shots", "before you leave home: put it in your bag", "a friend's honest reaction", "close-up of the quality".
 - For each idea: the format (video or photo), what to show, and a tiny script (first line said or written on
   screen, 2–3 shots, the last shot shows the price and "الدفع عند الاستلام"). Natural light, steady phone, no music
@@ -408,7 +410,7 @@ export function buildPrompt(ctx) {
     diagLine,
     smallBudgetLine(answers),
     `- ads: exactly ${adsFor(answers.budget_mode)} ad${adsFor(answers.budget_mode) > 1 ? 's' : ''}${adsFor(answers.budget_mode) > 1 ? ' with genuinely different angles, strongest first' : ' — your single strongest angle'}. hook = the first line of primary_text. primary_text 40-90 words, includes the price, "cash on delivery" and delivery time, no free delivery, no invented offers/reviews/stock. headline under 40 characters. Language: ${answers.ad_lang === 'ar' ? 'Egyptian Arabic (masri).' : 'simple English.'}`,
-    '- content_ideas: 2 or 3 ideas the seller can shoot today with his phone (playbook 5b). format video or photo; idea = what to show (short); how = a tiny script: the first line on screen or said, 2-3 shots, end with price + cash on delivery.',
+    '- content_ideas: 2 or 3 OPTIONAL ideas in case the seller buys one piece and films it (playbook 5b); the ads themselves use the product photo. format video or photo; idea = what to show (short); how = a tiny script: the first line on screen or said, 2-3 shots, end with price + cash on delivery.',
     '- algorithm: one or two simple sentences on how you will work with Facebook\'s algorithm for this plan (broad audience, one ad set, no edits in the first 3 days, letting Meta move money to the winning ad).',
     '- budget_advice: one or two sentences about the chosen budget (budget_choice): if it is an easy start, encourage it and add gently that a bigger budget over more days (forsa_recommended_budget) usually gives better and cheaper results; otherwise say if it is enough to judge (3x break-even cost per order).',
     '- tips: 2 to 4 short practical tips (reply speed for messages, confirming orders, etc.).',

@@ -72,10 +72,12 @@ Decide from the seller's situation and say why in one sentence:
 - Always say cash on delivery and the real delivery time. Never say free delivery.
 - Call to action button: "Shop now" for website, "Send message" for messages.
 
-## 5b. Content ideas (what the seller can film with his phone)
+## 5b. Content ideas (optional — only if the seller buys one piece)
+- The seller usually does NOT hold the product (Forsa ships it), so the ad runs with the product photo from Forsa,
+  and that is fine. Content ideas are an optional extra: if he buys one piece for himself, he can film it.
 - The best ads in 2026 are short, real phone videos (Reels/Stories, 9:16, 6–15 seconds) that show the product in
   use in the first 2 seconds. A plain product photo works, but a simple video usually gets cheaper results.
-- Give 2–3 concrete ideas the seller can do today with no studio: e.g. "unboxing on your desk", "show it in use in
+- Give 2–3 concrete ideas he can do with one piece and no studio: e.g. "unboxing on your desk", "show it in use in
   3 shots", "before you leave home: put it in your bag", "a friend's honest reaction", "close-up of the quality".
 - For each idea: the format (video or photo), what to show, and a tiny script (first line said or written on
   screen, 2–3 shots, the last shot shows the price and "الدفع عند الاستلام"). Natural light, steady phone, no music
