@@ -1015,13 +1015,29 @@ function demoAdTry() {
   u.ads = (u.ads || 0) + 1;
 }
 
+const FB_PIC = /^https:\/\/([a-z0-9-]+\.)*(fbcdn\.net|facebook\.com)\//i;
+function demoSource(a) {
+  const p = a.post || {};
+  if (a.source !== 'post' || !/^[A-Za-z0-9]{1,40}_\d{1,40}$/.test(String(p.id || ''))) return { source: 'new' };
+  const pic = String(p.picture || '');
+  return { source: 'post', post: { id: String(p.id), message: String(p.message || '').trim().slice(0, 1500), picture: FB_PIC.test(pic) || !/^https?:/.test(pic) ? pic.slice(0, 1000) : '', permalink: FB_PIC.test(String(p.permalink || '')) ? String(p.permalink) : '' } };
+}
+// Demo: an existing post runs as it is, for messages (same rules as the ad-agent function).
+function demoPostPlan(plan, a, lang) {
+  if (a.source !== 'post') return { ...plan, source: 'new' };
+  const ar = lang === 'ar';
+  return { ...plan, source: 'post', post: a.post, objective: 'messages', link: '', content_ideas: [], image_url: a.post.picture || plan.image_url,
+    ads: [{ angle: ar ? 'منشورك' : 'Your post', hook: '', primary_text: a.post.message, headline: '', cta: 'SEND_MESSAGE' }],
+    post_review: ar ? 'أول سطر واضح والصورة بتوضّح المنتج. ضيف السعر و"الدفع عند الاستلام" في أول سطرين في البوست الجاي.' : 'The first line is clear and the photo shows the product. Next time, put the price and "cash on delivery" in the first two lines.' };
+}
+
 function demoAnswers(a, hasSite) {
   const govs = (a.governorates || []).filter((g) => GOVERNORATES.some(([x]) => x === g));
-  let goal = AD_GOALS.includes(a.goal) ? a.goal : 'auto'; if (goal === 'website' && !hasSite) goal = 'auto';
+  let goal = AD_GOALS.includes(a.goal) ? a.goal : 'auto'; if (goal === 'website' && (!hasSite || a.source === 'post')) goal = 'auto';
   const ages = AD_AGES.filter((x) => (a.ages || []).includes(x));
   return { price: Math.round(Number(a.price)) || 0, goal, all_egypt: govs.length === 0, governorates: govs, ages: ages.length ? ages : ['18-24', '25-34'],
     gender: ['all', 'men', 'women'].includes(a.gender) ? a.gender : 'all', offer: String(a.offer || '').trim().slice(0, 200), notes: String(a.notes || '').trim().slice(0, 300),
-    ad_lang: a.ad_lang === 'en' ? 'en' : 'ar', budget_mode: ['recommended', 'quick1', 'easy3', 'steady5', 'custom'].includes(a.budget_mode) ? a.budget_mode : 'custom',
+    ad_lang: a.ad_lang === 'en' ? 'en' : 'ar', ...demoSource(a), budget_mode: ['recommended', 'quick1', 'easy3', 'steady5', 'custom'].includes(a.budget_mode) ? a.budget_mode : 'custom',
     ...(EASY[a.budget_mode] || { daily: Math.min(100000, Math.max(50, Math.round(Number(a.daily)) || 150)), days: Math.min(60, Math.max(1, Math.round(Number(a.days)) || 5)) }) };
 }
 
@@ -1051,7 +1067,9 @@ export async function adStrategies({ businessId, productId, answers, lang = 'en'
   const a = demoAnswers(answers, !!link);
   if (!a.price) a.price = Number(product.suggested_price) || 0;
   if (a.price < (Number(product.min_price) || 0)) { const e = new Error('price_below_min'); e.code = 'price_below_min'; e.min = Number(product.min_price); throw e; }
-  return demoStrategies({ answers: a, link, lang, memoryUsed: demoHasMemory(businessId) });
+  const out = demoStrategies({ answers: a, link: a.source === 'post' ? '' : link, lang, memoryUsed: demoHasMemory(businessId) });
+  if (a.source === 'post') out.strategies.forEach((x) => { x.objective = 'messages'; });
+  return out;
 }
 
 export async function createAdPlan({ businessId, productId, answers, choice = null, lang = 'en' }) {
@@ -1064,7 +1082,7 @@ export async function createAdPlan({ businessId, productId, answers, choice = nu
   demoAdTry();
   const ch = demoChoice(choice, !!link);
   const memoryUsed = demoHasMemory(businessId);
-  const row = { id: uid(), owner_id: meId(), business_id: businessId, product_id: productId, status: 'draft', answers: { ...a, ...ch }, plan: demoAdPlan({ product, business, answers: a, link, lang, choice: ch, memoryUsed }),
+  const row = { id: uid(), owner_id: meId(), business_id: businessId, product_id: productId, status: 'draft', answers: { ...a, ...ch }, plan: demoPostPlan(demoAdPlan({ product, business, answers: a, link: a.source === 'post' ? '' : link, lang, choice: ch, memoryUsed }), a, lang),
     change_notes: [], revisions: 0, feedback: null, feedback_note: null, results: {}, approved_at: null, created_at: now(), updated_at: now() };
   demo.ad_plans.push(row); demoSave(); return { ...row };
 }
@@ -1077,7 +1095,7 @@ export async function reviseAdPlan(id, note, lang = 'en') {
   if (row.status !== 'draft') fail('not_draft');
   const { business, product, link } = demoAdContext(row.business_id, row.product_id);
   demoAdTry();
-  row.plan = demoAdPlan({ product, business, answers: row.answers, link, lang, note: String(note || '').trim().slice(0, 60), choice: { strategy: row.answers.strategy, touch: row.answers.touch }, memoryUsed: true });
+  row.plan = demoPostPlan(demoAdPlan({ product, business, answers: row.answers, link: row.answers.source === 'post' ? '' : link, lang, note: String(note || '').trim().slice(0, 60), choice: { strategy: row.answers.strategy, touch: row.answers.touch }, memoryUsed: true }), row.answers, lang);
   row.change_notes = [...(row.change_notes || []), String(note || '').trim().slice(0, 300)].slice(-30);
   row.revisions += 1; row.updated_at = now(); demoSave(); return { ...row };
 }
@@ -1183,6 +1201,19 @@ export async function disconnectMeta() {
   demo.meta_links = demo.meta_links.filter((x) => x.owner_id !== meId()); demoSave();
 }
 
+// The seller's recent page posts that can be promoted (live: read from Facebook by the meta-ads function).
+export async function pagePosts(businessId) {
+  if (live) return (await metaCall({ action: 'posts', business_id: businessId })).posts;
+  const link = demo.meta_links.find((l) => l.business_id === businessId && l.owner_id === meId()) || fail('Choose your Facebook page and ad account first');
+  const pics = demo.products.slice(0, 3).map((p) => p.image_url);
+  const pid = link.page_id.replace(/[^A-Za-z0-9]/g, '');
+  return [
+    { id: `${pid}_1`, message: 'وصل جديد 🔥 المج الحراري بيحافظ على المشروب سخن 6 ساعات. 350 جنيه والدفع عند الاستلام. ابعتلنا رسالة!', picture: pics[0], created_time: new Date(Date.now() - 2 * 864e5).toISOString(), permalink: '' },
+    { id: `${pid}_2`, message: 'Gift idea for her birthday 🎁 Order now, cash on delivery all over Egypt.', picture: pics[1] || pics[0], created_time: new Date(Date.now() - 6 * 864e5).toISOString(), permalink: '' },
+    { id: `${pid}_3`, message: '', picture: pics[2] || pics[0], created_time: new Date(Date.now() - 12 * 864e5).toISOString(), permalink: '' },
+  ];
+}
+
 const demoPlanOwned = (id) => demo.ad_plans.find((x) => x.id === id && x.owner_id === meId()) || fail('not_found');
 export async function publishAd(planId) {
   if (live) return (await metaCall({ action: 'publish', plan_id: planId })).plan;
@@ -1195,6 +1226,11 @@ export async function publishAd(planId) {
   p.status = 'running';
   p.meta = { campaign_id: `c_${uid()}`, adset_id: `s_${uid()}`, page_id: link.page_id, ad_account_id: link.ad_account_id, lifetime_budget: p.plan.budget?.total || 0,
     ads: (p.plan.ads || []).map((a, i) => ({ id: `ad_${i}_${uid()}`, angle: a.angle, status: 'ACTIVE' })), published_at: now(), end_time: new Date(Date.now() + days * 864e5).toISOString(), notes: [], recommendation: null };
+  if (p.plan.source === 'post') {
+    if (!String(p.plan.post?.id || '').startsWith(`${link.page_id.replace(/[^A-Za-z0-9]/g, '')}_`)) { const e = new Error('This post is on a different Facebook page. Choose the page the post is on, then publish again.'); e.code = 'post_page'; throw e; }
+    // Demo: Facebook refuses a messages ad for the photo-only post (…_3), so it is promoted for engagement.
+    Object.assign(p.meta, { post_id: p.plan.post.id, post_mode: p.plan.post.id.endsWith('_3') ? 'engagement' : 'messages' });
+  }
   p.results = { spend: 0 }; p.last_review_at = now(); demoSave(); return { ...p };
 }
 // Demo review: pretend 3 days passed — the 2nd ad got nothing and is paused, the AI recommends +20%.
@@ -1205,7 +1241,7 @@ export async function reviewAd(planId) {
   p.meta.ads = p.meta.ads.map((a, i) => ({ ...a, spend: i === 1 ? be * 2 : be * 1.5, messages: i === 1 ? 0 : 10, clicks: i === 1 ? 4 : 60, impressions: 5000, status: i === 1 ? 'PAUSED' : a.status }));
   const spend = p.meta.ads.reduce((s, a) => s + a.spend, 0); const messages = p.meta.ads.reduce((s, a) => s + a.messages, 0);
   const orders = demo.orders.filter((o) => o.ad_plan_id === p.id && o.status !== 'cancelled').length;
-  p.meta.notes = [...(p.meta.notes || []), { code: 'paused_weak_ad', angle: p.meta.ads[1]?.angle, at: now() }];
+  if (p.meta.ads.length > 1) p.meta.notes = [...(p.meta.notes || []), { code: 'paused_weak_ad', angle: p.meta.ads[1]?.angle, at: now() }];
   p.meta.recommendation = { type: 'scale', pct: 20 };
   p.results = { spend: Math.round(spend), messages, clicks: 124, impressions: 15000, ctr: 0.83, orders, cpa: Math.round(spend / Math.max(1, messages * 0.3)), cost_per_message: Math.round(spend / Math.max(1, messages)),
     best_angle: p.meta.ads[0]?.angle, worst_angle: p.meta.ads[1]?.angle, days: 3 };

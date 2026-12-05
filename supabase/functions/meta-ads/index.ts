@@ -61,6 +61,9 @@ export const OBJECTIVE_MAP = {
   messages: { objective: 'OUTCOME_ENGAGEMENT', optimization_goal: 'CONVERSATIONS', destination_type: 'MESSENGER' },
   engagement_then_sales: { objective: 'OUTCOME_ENGAGEMENT', optimization_goal: 'CONVERSATIONS', destination_type: 'MESSENGER' },
 };
+// Promoting an existing post: messages first; if Facebook refuses that for this post, promote it for engagement.
+const POST_ENGAGEMENT = { objective: 'OUTCOME_ENGAGEMENT', optimization_goal: 'POST_ENGAGEMENT', destination_type: 'ON_POST', mode: 'engagement' };
+export const isPostId = (id, pageId) => typeof id === 'string' && /^[A-Za-z0-9]{1,40}_\d{1,40}$/.test(id) && (!pageId || id.startsWith(`${pageId}_`));
 
 // Link on the ad: the seller's Forsa website with the plan id, so every order is credited to this ad.
 export function trackedLink(appUrl, slugLink, planId) {
@@ -111,7 +114,9 @@ export function decide({ plan, meta, insights, orders, now }) {
   const active = ads.filter((a) => a.status !== 'PAUSED');
   const eff = (a) => (msg ? (a.messages ? a.spend / (a.messages * MSG_TO_ORDER) : Infinity) : (a.clicks ? a.spend / a.clicks : Infinity));
 
-  if (!ended && days >= 2) {
+  // A post promoted for engagement (likes, comments, shares) has no messages to judge: only the end date stops it.
+  const engage = meta.post_mode === 'engagement';
+  if (!ended && days >= 2 && !engage) {
     for (const a of active) {
       const s = num(a.spend);
       if (s < be) continue; // not enough data on this ad yet
@@ -131,7 +136,7 @@ export function decide({ plan, meta, insights, orders, now }) {
 
   let status = 'running'; let recommendation = null;
   if (ended) { status = 'done'; notes.push({ code: 'finished' }); }
-  else if (days >= 2 && total.spend >= 3 * be && estOrders === 0) {
+  else if (!engage && days >= 2 && total.spend >= 3 * be && estOrders === 0) {
     status = 'stopped'; notes.push({ code: 'stopped_no_results' });
     recommendation = { type: 'rethink' };
   } else if (days >= 3 && cpa != null && cpa <= 0.7 * be) {
@@ -233,47 +238,78 @@ export function createHandler({ url, anon, appId, appSecret, version = DEFAULT_V
     if ([3, 8, 9].includes(acct.account_status)) return json(400, { code: 'no_payment', message: NO_PAYMENT });
     if (acct.account_status !== 1) return json(400, { code: 'account_inactive', message: 'Your ad account is not active. Check it on Facebook (payment method or a disabled account).' });
     if (acct.currency !== 'EGP') return json(400, { code: 'currency', message: `Your ad account uses ${acct.currency}. Forsa's AI needs an ad account in Egyptian pounds (EGP).` });
-    const map = OBJECTIVE_MAP[plan.objective] || OBJECTIVE_MAP.messages;
-    const site = plan.objective === 'website_sales' ? trackedLink(appUrl, plan.link, row.id) : '';
-    if (plan.objective === 'website_sales' && !site) return json(400, { code: 'no_site' });
+    const fromPost = plan.source === 'post';
+    if (fromPost && !isPostId(plan.post?.id, link.page_id)) return json(400, { code: 'post_page', message: 'This post is on a different Facebook page. Choose the page the post is on, then publish again.' });
+    const map = fromPost ? OBJECTIVE_MAP.messages : OBJECTIVE_MAP[plan.objective] || OBJECTIVE_MAP.messages;
+    const site = !fromPost && plan.objective === 'website_sales' ? trackedLink(appUrl, plan.link, row.id) : '';
+    if (!fromPost && plan.objective === 'website_sales' && !site) return json(400, { code: 'no_site' });
     const days = Math.max(1, num(plan.budget?.days) || 5);
     const total = Math.max(50, num(plan.budget?.total) || num(plan.budget?.daily) * days);
     const start = new Date(now() + 5 * 60e3); const end = new Date(start.getTime() + days * DAY);
     const name = `Forsa AI · ${String(plan.product_name || 'Product').slice(0, 40)} · ${start.toISOString().slice(0, 10)}`;
     const pageInfo = await graph(link.page_id, { fields: 'instagram_business_account', access_token: fb }).catch(() => ({}));
     let campaignId = null;
+    const cleanUp = async () => { if (campaignId) await graph(campaignId, { access_token: fb }, 'DELETE').catch(() => {}); campaignId = null; };
     try {
       const [regions, interests, bytes] = await Promise.all([
-        plan.audience?.all_egypt ? [] : lookupRegions(fb, plan.audience?.governorates), lookupInterests(fb, plan.audience?.interests), imageBytes(plan.image_url)]);
-      const img = await graph(`${link.ad_account_id}/adimages`, { bytes, access_token: fb }, 'POST');
-      const imageHash = Object.values(img.images || {})[0]?.hash;
-      if (!imageHash) throw new Error('Facebook did not accept the product photo');
-      const camp = await graph(`${link.ad_account_id}/campaigns`, { name, objective: map.objective, status: 'PAUSED', special_ad_categories: [], is_adset_budget_sharing_enabled: false, access_token: fb }, 'POST');
-      campaignId = camp.id;
-      const adset = await graph(`${link.ad_account_id}/adsets`, {
-        name: `${name} · audience`, campaign_id: campaignId, lifetime_budget: total * 100, start_time: start.toISOString(), end_time: end.toISOString(),
-        billing_event: 'IMPRESSIONS', optimization_goal: map.optimization_goal, bid_strategy: 'LOWEST_COST_WITHOUT_CAP', destination_type: map.destination_type,
-        promoted_object: map.destination_type === 'WEBSITE' ? undefined : { page_id: link.page_id },
-        targeting: targetingFor(plan, regions, interests), status: 'PAUSED', access_token: fb }, 'POST');
-      const ads = [];
-      for (const [i, ad] of (plan.ads || []).entries()) {
-        const cr = await graph(`${link.ad_account_id}/adcreatives`, { name: `${name} · ${i + 1}`, ...creativeFor(ad, { pageId: link.page_id, imageHash, link: site, objective: plan.objective, igUserId: pageInfo?.instagram_business_account?.id }), access_token: fb }, 'POST');
-        const a = await graph(`${link.ad_account_id}/ads`, { name: `${name} · ${i + 1} · ${String(ad.angle || '').slice(0, 30)}`, adset_id: adset.id, creative: { creative_id: cr.id }, status: 'PAUSED', access_token: fb }, 'POST');
-        ads.push({ id: a.id, creative_id: cr.id, angle: ad.angle, status: 'ACTIVE' });
+        plan.audience?.all_egypt ? [] : lookupRegions(fb, plan.audience?.governorates), lookupInterests(fb, plan.audience?.interests), fromPost ? null : imageBytes(plan.image_url)]);
+      let imageHash = null;
+      if (!fromPost) {
+        const img = await graph(`${link.ad_account_id}/adimages`, { bytes, access_token: fb }, 'POST');
+        imageHash = Object.values(img.images || {})[0]?.hash;
+        if (!imageHash) throw new Error('Facebook did not accept the product photo');
       }
-      // Everything is ready: switch on (ads, then the audience, then the campaign).
-      for (const a of ads) await graph(a.id, { status: 'ACTIVE', access_token: fb }, 'POST');
-      await graph(adset.id, { status: 'ACTIVE', access_token: fb }, 'POST');
-      await graph(campaignId, { status: 'ACTIVE', access_token: fb }, 'POST');
-      const meta = { campaign_id: campaignId, adset_id: adset.id, ad_account_id: link.ad_account_id, page_id: link.page_id, ads, image_hash: imageHash,
-        published_at: new Date(now()).toISOString(), end_time: end.toISOString(), lifetime_budget: total, link: site, regions, notes: [], recommendation: null };
+      // Builds campaign → ad set → ads (all paused), then switches them on.
+      const build = async (m) => {
+        const camp = await graph(`${link.ad_account_id}/campaigns`, { name, objective: m.objective, status: 'PAUSED', special_ad_categories: [], is_adset_budget_sharing_enabled: false, access_token: fb }, 'POST');
+        campaignId = camp.id;
+        const adset = await graph(`${link.ad_account_id}/adsets`, {
+          name: `${name} · audience`, campaign_id: campaignId, lifetime_budget: total * 100, start_time: start.toISOString(), end_time: end.toISOString(),
+          billing_event: 'IMPRESSIONS', optimization_goal: m.optimization_goal, bid_strategy: 'LOWEST_COST_WITHOUT_CAP', destination_type: m.destination_type,
+          promoted_object: m.destination_type === 'MESSENGER' ? { page_id: link.page_id } : undefined,
+          targeting: targetingFor(plan, regions, interests), status: 'PAUSED', access_token: fb }, 'POST');
+        const ads = [];
+        const list = fromPost ? [{ angle: plan.ads?.[0]?.angle || 'Your post' }] : plan.ads || [];
+        for (const [i, ad] of list.entries()) {
+          const spec = fromPost ? { object_story_id: plan.post.id }
+            : creativeFor(ad, { pageId: link.page_id, imageHash, link: site, objective: plan.objective, igUserId: pageInfo?.instagram_business_account?.id });
+          const cr = await graph(`${link.ad_account_id}/adcreatives`, { name: `${name} · ${i + 1}`, ...spec, access_token: fb }, 'POST');
+          const a = await graph(`${link.ad_account_id}/ads`, { name: `${name} · ${i + 1} · ${String(ad.angle || '').slice(0, 30)}`, adset_id: adset.id, creative: { creative_id: cr.id }, status: 'PAUSED', access_token: fb }, 'POST');
+          ads.push({ id: a.id, creative_id: cr.id, angle: ad.angle, status: 'ACTIVE' });
+        }
+        // Everything is ready: switch on (ads, then the audience, then the campaign).
+        for (const a of ads) await graph(a.id, { status: 'ACTIVE', access_token: fb }, 'POST');
+        await graph(adset.id, { status: 'ACTIVE', access_token: fb }, 'POST');
+        await graph(campaignId, { status: 'ACTIVE', access_token: fb }, 'POST');
+        return { adset, ads };
+      };
+      let built; let mode = fromPost ? 'messages' : null;
+      try { built = await build(map); } catch (e) {
+        if (!fromPost || isPaymentError(e) || e?.code !== 'meta') throw e;
+        await cleanUp(); built = await build(POST_ENGAGEMENT); mode = 'engagement';
+      }
+      const meta = { campaign_id: campaignId, adset_id: built.adset.id, ad_account_id: link.ad_account_id, page_id: link.page_id, ads: built.ads, image_hash: imageHash,
+        published_at: new Date(now()).toISOString(), end_time: end.toISOString(), lifetime_budget: total, link: site, regions, notes: [], recommendation: null,
+        ...(fromPost ? { post_id: plan.post.id, post_mode: mode } : {}) };
       const saved = await rest(token, 'rpc/ad_plan_update_live', { method: 'POST', body: { p_plan: row.id, p_status: 'running', p_meta: meta, p_results: { spend: 0 } } });
       return json(200, { plan: saved });
     } catch (e) {
-      if (campaignId) await graph(campaignId, { access_token: fb }, 'DELETE').catch(() => {}); // clean up a half-made campaign
+      await cleanUp(); // never leave a half-made campaign
       if (isPaymentError(e)) return json(400, { code: 'no_payment', message: NO_PAYMENT });
       throw e;
     }
+  }
+
+  // The seller's recent page posts that Facebook allows to promote (newest first).
+  async function pagePosts(token, businessId) {
+    const [link] = await rest(token, `meta_links?business_id=eq.${businessId}&select=page_id`);
+    if (!link) return json(400, { code: 'no_page', message: 'Choose your Facebook page and ad account first' });
+    const fb = await sellerToken(token);
+    const page = await graph(link.page_id, { fields: 'access_token', access_token: fb });
+    const r = await graph(`${link.page_id}/posts`, { fields: 'id,message,full_picture,created_time,permalink_url,is_eligible_for_promotion', limit: 25, access_token: page.access_token || fb });
+    const posts = (r.data || []).filter((x) => x.is_eligible_for_promotion !== false && isPostId(String(x.id), link.page_id)).slice(0, 15)
+      .map((x) => ({ id: String(x.id), message: String(x.message || '').slice(0, 1500), picture: x.full_picture || '', created_time: x.created_time || '', permalink: x.permalink_url || '' }));
+    return json(200, { page_id: link.page_id, posts });
   }
 
   async function readInsights(fb, campaignId) {
@@ -374,6 +410,10 @@ export function createHandler({ url, anon, appId, appSecret, version = DEFAULT_V
         }
         await rest(token, 'rpc/meta_disconnect', { method: 'POST', body: {} });
         return json(200, { ok: true });
+      }
+      if (body.action === 'posts') {
+        if (!uuid(body.business_id)) return json(400, { code: 'bad_request' });
+        return await pagePosts(token, body.business_id);
       }
       if (!uuid(body.plan_id)) return json(400, { code: 'bad_request' });
       if (body.action === 'publish') return await publish(token, user.id, body.plan_id);

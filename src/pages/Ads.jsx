@@ -116,12 +116,18 @@ function AdWizard({ data }) {
   const quota = useLoad(() => api.adQuota(), []);
   const [step, setStep] = useState(0);
   const [f, setF] = useState({ bizId: businesses[0]?.id || '', productId: '', price: '', goal: 'auto', governorates: [], ages: ['18-24', '25-34'], gender: 'all',
-    offer: '', notes: '', ad_lang: 'ar', daily: 150, days: 5, touched: false });
+    offer: '', notes: '', ad_lang: 'ar', daily: 150, days: 5, touched: false, source: 'new', post: null });
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState('');
   const [opts, setOpts] = useState(null); // the AI's 3 strategies, angles and tone
   const [choice, setChoice] = useState(null); // { strategy index, tone, angles, emojis, price_first }
   const biz = businesses.find((b) => b.id === f.bizId);
+  // Promote an existing post: needs Facebook connected and a page chosen for this business.
+  const fbOn = api.metaEnabled();
+  const meta = useLoad(() => (fbOn ? api.metaStatus() : Promise.resolve(null)), []);
+  const link = (meta.data?.links || []).find((l) => l.business_id === f.bizId);
+  const fromPost = f.source === 'post';
+  const posts = useLoad(() => (fromPost && link ? api.pagePosts(f.bizId) : Promise.resolve(null)), [fromPost, f.bizId, link?.page_id]);
   const mine = useMemo(() => (prods.data || []).filter((p) => biz?.product_ids.includes(p.id)), [prods.data, biz]);
   const product = mine.find((p) => p.id === f.productId);
   const hasSite = (sites.data || []).some((w) => w.business_id === f.bizId && w.status === 'approved' && w.published && w.slug);
@@ -156,6 +162,8 @@ function AdWizard({ data }) {
 
   function check() {
     if (step === 0) {
+      if (fromPost && !link) return t('adPostConnect');
+      if (fromPost && !f.post) return t('adPickPost');
       if (!product) return t('adPickProduct');
       if (!price) return t('adPriceNeeded');
       if (price < (Number(product.min_price) || 0)) return t('adPriceLow') + ` (${money(product.min_price, lang)})`;
@@ -165,7 +173,8 @@ function AdWizard({ data }) {
     if (step === 6 && !choice) return t('adPickStrategy');
     return '';
   }
-  const answers = () => ({ price, goal: f.goal, governorates: f.governorates, ages: f.ages, gender: f.gender, offer: f.offer, notes: f.notes, ad_lang: f.ad_lang, budget_mode: budgetMode, daily: bud.daily, days: bud.days });
+  const answers = () => ({ price, goal: f.goal, governorates: f.governorates, ages: f.ages, gender: f.gender, offer: f.offer, notes: f.notes, ad_lang: f.ad_lang, budget_mode: budgetMode, daily: bud.daily, days: bud.days,
+    source: f.source, ...(fromPost && f.post ? { post: { id: f.post.id, message: f.post.message, picture: f.post.picture, permalink: f.post.permalink } } : {}) });
   async function next() {
     const e = check(); if (e) { setErr(e); return; }
     if (step < 5) { setStep(step + 1); window.scrollTo(0, 0); return; }
@@ -199,16 +208,47 @@ function AdWizard({ data }) {
         {STEPS.map((s, i) => <span key={s} className={i <= step ? 'on' : ''} />)}
       </div>
       <p className="small muted">{t('adStepOf', { a: num(step + 1, lang), b: num(STEPS.length, lang) })}</p>
-      <h2 className="wiz-title">{t(STEPS[step])}</h2>
+      <h2 className="wiz-title">{step === 0 && fbOn ? t('adSource') : t(STEPS[step])}</h2>
 
       {step === 0 && (
         <div className="stack">
           {businesses.length > 1 && (
             <Field id="ad-biz" label={t('business')}>
-              <select id="ad-biz" value={f.bizId} onChange={(e) => set({ bizId: e.target.value, productId: '', price: '' })}>{businesses.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
+              <select id="ad-biz" value={f.bizId} onChange={(e) => set({ bizId: e.target.value, productId: '', price: '', post: null })}>{businesses.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
             </Field>
           )}
-          {mine.length === 0 ? <div className="card empty"><p>{t('addProductFirst')}</p><Button onClick={() => go('/products')}>{t('addProducts')}</Button></div> : (
+          {fbOn && (
+            <>
+              <div className="list" role="radiogroup" aria-label={t('adSource')}>
+                {['new', 'post'].map((k) => (
+                  <button type="button" key={k} role="radio" aria-checked={f.source === k} className={`card opt-card src-card src-${k}`} onClick={() => set({ source: k, post: null })}>
+                    <b>{t(`adSrc_${k}`)}</b><span className="small muted">{t(`adSrc_${k}_d`)}</span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          {fromPost && (meta.loading ? <Spinner /> : !link ? (
+            <div className="card stack"><p className="small">{t('adPostConnect')}</p><Button small onClick={() => go('/ads')}>{t('adGoToFacebook')}</Button></div>
+          ) : posts.loading ? <Spinner /> : posts.error ? <ErrorBox error={posts.error} onRetry={posts.reload} /> : !(posts.data || []).length ? (
+            <div className="card empty"><p>{t('adNoPosts')}</p></div>
+          ) : (
+            <>
+              <h3 className="wiz-sub">{t('adPickPostTitle')}</h3>
+              <div className="list" role="radiogroup" aria-label={t('adPickPostTitle')}>
+                {posts.data.map((x) => (
+                  <button type="button" key={x.id} role="radio" aria-checked={f.post?.id === x.id} className="order-row pick-post" onClick={() => set({ post: x })}>
+                    {x.picture ? <img src={imgSrc(x.picture)} alt="" /> : <Icon name="megaphone" />}
+                    <span className="or-main"><span className="small post-snippet">{x.message || t('adPostNoText')}</span>{x.created_time && <span className="small muted">{date(x.created_time, lang)}</span>}</span>
+                    {f.post?.id === x.id && <Icon name="check" />}
+                  </button>
+                ))}
+              </div>
+            </>
+          ))}
+          {fromPost && link && <h3 className="wiz-sub">{t('adPostProduct')}</h3>}
+          {fbOn && !fromPost && <h3 className="wiz-sub">{t('adStepProduct')}</h3>}
+          {fromPost && !link ? null : mine.length === 0 ? <div className="card empty"><p>{t('addProductFirst')}</p><Button onClick={() => go('/products')}>{t('addProducts')}</Button></div> : (
             <div className="list" role="radiogroup" aria-label={t('adStepProduct')}>
               {mine.map((p) => (
                 <button type="button" key={p.id} role="radio" aria-checked={f.productId === p.id} className="order-row pick-ad" onClick={() => set({ productId: p.id, price: f.productId === p.id ? f.price : String(p.suggested_price || p.min_price || '') })}>
@@ -240,11 +280,11 @@ function AdWizard({ data }) {
       {step === 1 && (
         <div className="list" role="radiogroup" aria-label={t('adStepGoal')}>
           {['auto', 'website', 'messages'].map((g) => {
-            const off = g === 'website' && !hasSite;
+            const off = g === 'website' && (!hasSite || fromPost);
             return (
               <button type="button" key={g} role="radio" aria-checked={f.goal === g} disabled={off} className="card opt-card" onClick={() => set({ goal: g })}>
                 <b>{t(`adGoal_${g}`)}{g === 'auto' ? ` · ${t('recommended')}` : ''}</b>
-                <span className="small muted">{off ? t('adGoalNoSite') : t(`adGoal_${g}_d`)}</span>
+                <span className="small muted">{off ? t(fromPost ? 'adGoalPostNoSite' : 'adGoalNoSite') : t(`adGoal_${g}_d`)}</span>
               </button>
             );
           })}
@@ -333,6 +373,7 @@ function AdWizard({ data }) {
               </button>
             ))}
           </div>
+          {!fromPost && <>
           <h3 className="wiz-sub">{t('yourTouch')}</h3>
           <h4 className="small">{t('adTone')}</h4>
           <div className="chips opt-chips" role="radiogroup" aria-label={t('adTone')}>{AD_TONES.map((x) => radio(choice.tone === x, t(`tone_${x}`) + (x === opts.recommended_tone ? ' ★' : ''), () => setC({ tone: x }), x))}</div>
@@ -343,6 +384,7 @@ function AdWizard({ data }) {
           <div className="chips opt-chips" role="radiogroup" aria-label={t('adEmojis')}>{[true, false].map((v) => radio(choice.emojis === v, t(v ? 'yes' : 'no'), () => setC({ emojis: v }), String(v)))}</div>
           <h4 className="small">{t('adPriceFirst')}</h4>
           <div className="chips opt-chips" role="radiogroup" aria-label={t('adPriceFirst')}>{[true, false].map((v) => radio(choice.price_first === v, t(v ? 'yes' : 'no'), () => setC({ price_first: v }), String(v)))}</div>
+          </>}
         </div>
       )}
 
@@ -381,6 +423,21 @@ function ContentIdeas({ ideas }) {
           <li key={i}><span className="row-gap"><span className="pill pill-pending">{t(`fmt_${c.format}`)}</span> <b>{c.idea}</b></span>{c.how && <p className="small">{c.how}</p>}</li>
         ))}
       </ol>
+    </div>
+  );
+}
+
+// An existing page post: it runs exactly as it is; the AI reviews it.
+function PostCard({ p }) {
+  const { t } = useApp();
+  const post = p.post || {};
+  return (
+    <div className="card stack post-card">
+      <p className="small muted">{t('adPostRunsAsIs')}</p>
+      {post.picture && <img className="post-img" src={imgSrc(post.picture)} alt="" />}
+      {post.message ? <p className="post-full">{post.message}</p> : <p className="small muted">{t('adPostNoText')}</p>}
+      {post.permalink && <a className="small" href={post.permalink} target="_blank" rel="noopener noreferrer">{t('adOpenPost')}</a>}
+      {p.post_review && <div className="memory-line"><Icon name="bulb" /> <span className="small"><b>{t('adPostReview')}:</b> {p.post_review}</span></div>}
     </div>
   );
 }
@@ -456,7 +513,7 @@ function AdPlanView({ id, notify }) {
         <h3>{t('adStrategy')}: {p.strategy?.title || t(`adObj_${p.objective}`)}</h3>
         {p.strategy?.title && <p className="small muted">{t(`adObj_${p.objective}`)}</p>}
         <p>{p.why}</p>
-        {p.touch && <p className="small">{t('yourTouch')}: {t(`tone_${p.touch.tone}`)}{(p.touch.angles || []).length ? ` · ${p.touch.angles.join('، ')}` : ''} · {p.touch.emojis ? t('withEmojis') : t('noEmojis')}{p.touch.price_first ? ` · ${t('priceFirst')}` : ''}</p>}
+        {p.touch && p.source !== 'post' && <p className="small">{t('yourTouch')}: {t(`tone_${p.touch.tone}`)}{(p.touch.angles || []).length ? ` · ${p.touch.angles.join('، ')}` : ''} · {p.touch.emojis ? t('withEmojis') : t('noEmojis')}{p.touch.price_first ? ` · ${t('priceFirst')}` : ''}</p>}
         {p.product_insight && <p className="small muted">{p.product_insight}</p>}
         <dl className="kv">
           <dt>{t('adWhere')}</dt><dd>{where}</dd>
@@ -471,12 +528,21 @@ function AdPlanView({ id, notify }) {
         {p.algorithm && <p className="small"><b>{t('adAlgo')}:</b> {p.algorithm}</p>}
       </div>
 
-      <div className="section-head"><h2>{t('adYourAds')}</h2></div>
-      <div className="chips scroll" role="tablist">
-        {ads.map((x, i) => <button type="button" key={i} role="tab" aria-selected={tab === i} aria-pressed={tab === i} className="chip" onClick={() => setTab(i)}>{num(i + 1, lang)}. {x.angle}</button>)}
-      </div>
-      {ad && <AdPreview ad={ad} plan={p} />}
-      {ad && <Button variant="ghost" small onClick={() => copy(`${ad.primary_text}\n\n${ad.headline}`, notify, t)}><Icon name="copy" size={16} /> {t('adCopyText')}</Button>}
+      {p.source === 'post' ? (
+        <>
+          <div className="section-head"><h2>{t('adYourPost')}</h2></div>
+          <PostCard p={p} />
+        </>
+      ) : (
+        <>
+          <div className="section-head"><h2>{t('adYourAds')}</h2></div>
+          <div className="chips scroll" role="tablist">
+            {ads.map((x, i) => <button type="button" key={i} role="tab" aria-selected={tab === i} aria-pressed={tab === i} className="chip" onClick={() => setTab(i)}>{num(i + 1, lang)}. {x.angle}</button>)}
+          </div>
+          {ad && <AdPreview ad={ad} plan={p} />}
+          {ad && <Button variant="ghost" small onClick={() => copy(`${ad.primary_text}\n\n${ad.headline}`, notify, t)}><Icon name="copy" size={16} /> {t('adCopyText')}</Button>}
+        </>
+      )}
 
       {(p.content_ideas || []).length > 0 && <ContentIdeas ideas={p.content_ideas} />}
 
@@ -654,6 +720,7 @@ function LiveAd({ row: r, notify, onChange }) {
       </div>
       {res.cpa != null && <p className={`small ${good ? '' : 'form-error'}`}>{good ? t('liveGood', { b: money(be, lang) }) : t('liveBad', { b: money(be, lang) })}</p>}
       {msg && <p className="small muted">{t('liveMsgNote')}</p>}
+      {m.post_mode === 'engagement' && <p className="small ai-note"><Icon name="alert" size={14} /> {t('livePostEngage')}</p>}
       {res.best_angle && (m.ads || []).filter((a) => Number(a.spend) > 0).length >= 2 && <p className="small ai-note"><Icon name="sparkle" size={14} /> {t('liveWinner', { a: res.best_angle })}</p>}
       {(m.ads || []).length > 0 && (
         <ul className="live-ads small">

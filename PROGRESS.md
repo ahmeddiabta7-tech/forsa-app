@@ -319,3 +319,19 @@
 - "1 day" wording everywhere (no "1 days"). EN + AR.
 - Tests: adtest (AI function, new cases), metatest (no_payment), v20 Playwright (budget choices, diagnosis, content ideas,
   1/2/3 ads, payment note, no-balance error, winner line, Arabic) + v17/v19 updated for the new default budget.
+
+## v1.21 (5 Dec 2026) — promote an existing page post
+- Ad wizard step 1 starts with **"What do you want to advertise?"**: *A new ad made by AI* (as before) or *Promote a post
+  from my page* (only when Facebook publishing is on). Promoting needs Facebook connected + a page chosen for the
+  business; the app lists the page's recent posts that Facebook allows to promote (`meta-ads` action `posts`, read with
+  the page token, max 15), the seller picks one and the product it is about (for profit math + order credit).
+- Same questions and budget plans; website goal is off for a post (the tracking link must be in the ad); no writing-style
+  step. The AI (ad-agent) looks at the post photo + text, diagnoses, picks strategy/audience/budget, and writes an
+  honest **post review** with one improvement (warns about free-delivery promises). The plan stores `source: 'post'`
+  and `post {id, message, picture, permalink}` (only Facebook ids / fbcdn photos accepted).
+- Publish: one ad with `object_story_id` = the post (no image upload), messages objective first; if Facebook refuses a
+  messages ad for that post, the half-made campaign is deleted and the post is promoted for **engagement**
+  (`POST_ENGAGEMENT`, `ON_POST`), shown to the seller. Post must belong to the linked page (`post_page` error).
+  Daily review does not stop an engagement boost for "no messages"; it ends on the end date.
+- Tests: metatest (posts list, publish from post, engagement fallback, other-page refusal), adtest (post answers, plan,
+  prompt, strategies), v21 Playwright (4 phones, EN/AR). Not tested on real Facebook yet.

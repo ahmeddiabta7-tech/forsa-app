@@ -51,7 +51,7 @@ export function demoStrategies({ answers, link, lang, memoryUsed }) {
 
 function demoDiagnosis(t) {
   return { who_buys: t('Students and young workers aged 18–30 who scroll Instagram and TikTok.', 'طلبة وشباب شغالين من 18 لـ 30 بيقلّبوا في إنستجرام وتيك توك.'),
-    why_it_sells: t('Useful every day and looks good on video.', 'مفيد كل يوم وشكله حلو في الفيديو.'), ad_fit: 'good',
+    why_it_sells: t('Useful every day and looks good in the photo.', 'مفيد كل يوم وشكله حلو في الصورة.'), ad_fit: 'good',
     verdict: t('Good for ads at this price. A strong first line will make people stop at the photo.', 'مناسب للإعلانات بالسعر ده. أول سطر قوي هيخلّي الناس توقف عند الصورة.') };
 }
 

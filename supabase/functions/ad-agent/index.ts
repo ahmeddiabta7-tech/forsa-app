@@ -211,11 +211,20 @@ export function recommendBudget(math) {
 const uuid = (v) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v || ''));
 
 // Seller answers -> safe, limited values.
+// Promote an existing page post: only Facebook post ids and Facebook photo links are kept.
+export const FB_PIC = /^https:\/\/([a-z0-9-]+\.)*(fbcdn\.net|facebook\.com)\//i;
+function cleanSource(a) {
+  const p = a.post || {};
+  if (a.source !== 'post' || !/^[A-Za-z0-9]{1,40}_\d{1,40}$/.test(String(p.id || ''))) return { source: 'new' };
+  return { source: 'post', post: { id: String(p.id), message: String(p.message || '').trim().slice(0, 1500),
+    picture: FB_PIC.test(String(p.picture || '')) ? String(p.picture).slice(0, 1000) : '', permalink: FB_PIC.test(String(p.permalink || '')) ? String(p.permalink).slice(0, 500) : '' } };
+}
+
 export function cleanAnswers(a = {}, hasWebsite = false) {
   const govs = Array.isArray(a.governorates) ? a.governorates.filter((g) => GOVS.includes(g)).slice(0, 27) : [];
   const ages = Array.isArray(a.ages) ? AGES.filter((x) => a.ages.includes(x)) : [];
   let goal = GOALS.includes(a.goal) ? a.goal : 'auto';
-  if (goal === 'website' && !hasWebsite) goal = 'auto';
+  if (goal === 'website' && (!hasWebsite || a.source === 'post')) goal = 'auto';
   return {
     price: int(a.price, 1, 1000000, 0),
     goal,
@@ -227,6 +236,7 @@ export function cleanAnswers(a = {}, hasWebsite = false) {
     notes: str(a.notes, 300),
     ad_lang: ['ar', 'en'].includes(a.ad_lang) ? a.ad_lang : 'ar',
     budget_mode: BUDGET_MODES.includes(a.budget_mode) ? a.budget_mode : 'custom',
+    ...cleanSource(a),
     ...(EASY[a.budget_mode] || { daily: int(a.daily, 50, 100000, 150), days: int(a.days, 1, 60, 5) }),
   };
 }
@@ -336,6 +346,7 @@ const PLAN_SCHEMA = {
       items: { type: 'OBJECT', properties: { format: { type: 'STRING', enum: ['video', 'photo'] }, idea: { type: 'STRING' }, how: { type: 'STRING' } }, required: ['format', 'idea', 'how'] },
     },
     algorithm: { type: 'STRING' },
+    post_review: { type: 'STRING' },
   },
   required: ['diagnosis', 'objective', 'why', 'product_insight', 'from_history', 'interests', 'ads', 'content_ideas', 'algorithm', 'budget_advice', 'tips', 'warning'],
 };
@@ -357,6 +368,7 @@ function baseFacts({ product, business, answers, math, link, lessons, memory }) 
     delivery: 'Cash on delivery all over Egypt; the customer pays the shipping fee (never free delivery). Delivery usually 2-5 days.',
     forsa_team_lessons: lessons.length ? lessons.map((l) => `[${l.category}${l.evidence ? `, ${l.evidence} ads` : ''}] ${l.lesson}`) : ['none yet'],
     brand_memory: memory,
+    ...(answers.source === 'post' ? { existing_post_to_promote: { text: answers.post.message || '(photo only, no text)', has_photo: !!answers.post.picture } } : {}),
   };
 }
 
@@ -366,6 +378,9 @@ const SMALL = { quick1: 'EGP 100 in 1 day', easy3: 'EGP 150 over 3 days', steady
 const smallBudgetLine = (a) => (SMALL[a.budget_mode]
   ? `- The seller picked a small starter budget (${SMALL[a.budget_mode]}): prefer the messages objective (fast, cheap results) unless the seller chose website orders; never engagement_then_sales. Be encouraging and teach him simply what to expect; never say it will not sell.`
   : '');
+const postLine = (a) => (a.source === 'post'
+  ? '- IMPORTANT: the seller wants to PROMOTE AN EXISTING POST from his page (existing_post_to_promote; the photo you see is that post). Do not write new ad copy for Facebook: the post runs as it is, with the messages objective (people message the page). Use the post text in your diagnosis.'
+  : '');
 const memoryLine = '- from_history: one sentence on what you used from brand_memory: how many past plans you saw and what you used from them (strategies and tones they picked, changes they asked for, feedback, real results), plus their brand notes. Past plans that never ran (draft/approved) are their style preferences, not results. Only if past_plans is "none yet" say it is the first plan and you will learn from it. Always follow brand_notes.';
 
 export function buildStrategyPrompt(ctx) {
@@ -373,6 +388,8 @@ export function buildStrategyPrompt(ctx) {
     `FACTS (JSON): ${JSON.stringify(baseFacts(ctx))}`,
     '',
     'Task: first diagnose the product (playbook 2b), then propose exactly 3 genuinely different ad strategies for this product, so the seller can choose and feel it is their own brand.',
+    postLine(ctx.answers),
+    ctx.answers.source === 'post' ? '- For an existing post every strategy uses the messages objective; make the 3 strategies differ in audience, places and approach.' : '',
     'Return JSON only:',
     diagLine,
     '- strategies: 3 items. title (2-5 words), objective (website_sales only if a Forsa website link exists; messages; engagement_then_sales), summary (one sentence: what we will do), why_for_you (one sentence: why it fits this seller now, use the numbers and brand_memory), recommended: true for exactly ONE (the best for real profit), false for the others. If the seller chose a goal other than "auto", at least two strategies must use it.',
@@ -400,6 +417,7 @@ export function buildPrompt(ctx) {
     chosen,
     style,
     task,
+    postLine(answers),
     '',
     'Return JSON only:',
     '- objective: website_sales (only if a Forsa website link exists), messages, or engagement_then_sales — the chosen strategy\'s objective when there is one.',
@@ -409,8 +427,10 @@ export function buildPrompt(ctx) {
     '- interests: 0 to 3 Meta interest suggestions in English (only if the product is niche), else [].',
     diagLine,
     smallBudgetLine(answers),
-    `- ads: exactly ${adsFor(answers.budget_mode)} ad${adsFor(answers.budget_mode) > 1 ? 's' : ''}${adsFor(answers.budget_mode) > 1 ? ' with genuinely different angles, strongest first' : ' — your single strongest angle'}. hook = the first line of primary_text. primary_text 40-90 words, includes the price, "cash on delivery" and delivery time, no free delivery, no invented offers/reviews/stock. headline under 40 characters. Language: ${answers.ad_lang === 'ar' ? 'Egyptian Arabic (masri).' : 'simple English.'}`,
-    '- content_ideas: 2 or 3 OPTIONAL ideas in case the seller buys one piece and films it (playbook 5b); the ads themselves use the product photo. format video or photo; idea = what to show (short); how = a tiny script: the first line on screen or said, 2-3 shots, end with price + cash on delivery.',
+    answers.source === 'post'
+      ? '- ads: exactly 1 item that describes the existing post: angle = 2-4 words naming its angle, hook = its first line, primary_text = the post text exactly as it is (or a one-line description if it has no text), headline = "", cta = SEND_MESSAGE.\n- post_review: two or three honest sentences for the seller about this post as an ad: is the first line a hook, is the price and "cash on delivery" clear, does the photo show the product well, and ONE concrete improvement for his next post. If the post promises free delivery, warn him (Forsa delivery is paid by the customer).'
+      : `- ads: exactly ${adsFor(answers.budget_mode)} ad${adsFor(answers.budget_mode) > 1 ? 's' : ''}${adsFor(answers.budget_mode) > 1 ? ' with genuinely different angles, strongest first' : ' — your single strongest angle'}. hook = the first line of primary_text. primary_text 40-90 words, includes the price, "cash on delivery" and delivery time, no free delivery, no invented offers/reviews/stock. headline under 40 characters. Language: ${answers.ad_lang === 'ar' ? 'Egyptian Arabic (masri).' : 'simple English.'}`,
+    answers.source === 'post' ? '- content_ideas: []' : '- content_ideas: 2 or 3 OPTIONAL ideas in case the seller buys one piece and films it (playbook 5b); the ads themselves use the product photo. format video or photo; idea = what to show (short); how = a tiny script: the first line on screen or said, 2-3 shots, end with price + cash on delivery.',
     '- algorithm: one or two simple sentences on how you will work with Facebook\'s algorithm for this plan (broad audience, one ad set, no edits in the first 3 days, letting Meta move money to the winning ad).',
     '- budget_advice: one or two sentences about the chosen budget (budget_choice): if it is an easy start, encourage it and add gently that a bigger budget over more days (forsa_recommended_budget) usually gives better and cheaper results; otherwise say if it is enough to judge (3x break-even cost per order).',
     '- tips: 2 to 4 short practical tips (reply speed for messages, confirming orders, etc.).',
@@ -446,6 +466,7 @@ export function cleanPlan(p, hasWebsite, forcedObjective, maxAds = 3) {
     content_ideas: (Array.isArray(p.content_ideas) ? p.content_ideas : []).map((c) => ({ format: c?.format === 'photo' ? 'photo' : 'video', idea: str(c?.idea, 160), how: str(c?.how, 400) }))
       .filter((c) => c.idea && !FREE.test(`${c.idea} ${c.how}`)).slice(0, 3),
     algorithm: str(p.algorithm, 400),
+    post_review: str(p.post_review, 500),
   };
 }
 
@@ -554,10 +575,14 @@ export function createHandler({ url, anon, geminiKey, model = DEFAULT_MODEL, app
       const sites = await rest(token, `websites?business_id=eq.${businessId}&status=eq.approved&published=eq.true&select=slug`).catch(() => []);
       const site = sites?.[0]?.slug ? `${appUrl.replace(/\/?$/, '/')}#/s/${sites[0].slug}` : '';
       const answers = cleanAnswers(rawAnswers, !!site);
+      const fromPost = answers.source === 'post';
+      if (rawAnswers?.source === 'post' && !fromPost) return json(400, { code: 'bad_request' });
+      const hasSite = !!site && !fromPost; // a promoted post can't carry the Forsa website tracking link
       if (!answers.price) answers.price = Number(product.suggested_price) || 0;
       if (answers.price < (Number(product.min_price) || 0)) return json(400, { code: 'price_below_min', min: Number(product.min_price) });
       const math = moneyMath(product, answers.price);
-      const choice = action === 'revise' ? cleanChoice({ strategy: rawAnswers?.strategy, touch: rawAnswers?.touch }, !!site) : cleanChoice(body.choice || {}, !!site);
+      const choice = action === 'revise' ? cleanChoice({ strategy: rawAnswers?.strategy, touch: rawAnswers?.touch }, hasSite) : cleanChoice(body.choice || {}, hasSite);
+      if (fromPost && choice.strategy) choice.strategy.objective = 'messages';
 
       // Every AI step counts (max 20 a day); new plans and changes also use one of the 5 daily plans.
       try {
@@ -572,22 +597,29 @@ export function createHandler({ url, anon, geminiKey, model = DEFAULT_MODEL, app
         rest(token, `ad_plans?business_id=eq.${businessId}&owner_id=eq.${user.id}${planRow ? `&id=neq.${planRow.id}` : ''}&select=created_at,status,answers,plan,change_notes,feedback,feedback_note,results&order=created_at.desc&limit=8`).catch(() => []),
       ]);
       const memory = memoryFacts(notesRow?.[0]?.notes, past);
-      const img = await photo(product.image_url);
+      const img = await photo(fromPost && answers.post.picture ? answers.post.picture : product.image_url);
       const ctx = { product, business: biz, answers, math, link: site, lessons: lessons || [], memory, lang, previous, note: body.note, choice };
 
       if (action === 'strategies') {
         const prompt = buildStrategyPrompt(ctx);
-        const out = await ask(img ? [img, { text: prompt }] : [{ text: prompt }], STRATEGY_SCHEMA, (r) => cleanStrategies(r, !!site));
+        const out = await ask(img ? [img, { text: prompt }] : [{ text: prompt }], STRATEGY_SCHEMA, (r) => cleanStrategies(r, hasSite));
         if (!out) return json(503, { code: 'ai_unavailable' });
+        if (fromPost) out.strategies.forEach((x) => { x.objective = 'messages'; });
         return json(200, { ...out, math, answers });
       }
 
       const prompt = buildPrompt(ctx);
-      const plan = await ask(img ? [img, { text: prompt }] : [{ text: prompt }], PLAN_SCHEMA, (r) => cleanPlan(r, !!site, choice.strategy?.objective, adsFor(answers.budget_mode)));
+      const plan = await ask(img ? [img, { text: prompt }] : [{ text: prompt }], PLAN_SCHEMA, (r) => cleanPlan(r, hasSite, fromPost ? 'messages' : choice.strategy?.objective, fromPost ? 1 : adsFor(answers.budget_mode)));
       if (!plan) return json(503, { code: 'ai_unavailable' });
+      if (fromPost) {
+        // The post runs exactly as it is on the page: keep the AI's angle name, show the real post text.
+        plan.ads = [{ angle: plan.ads[0]?.angle || 'Your post', hook: '', primary_text: answers.post.message, headline: '', cta: 'SEND_MESSAGE' }];
+        plan.content_ideas = [];
+      }
       const { age_min, age_max } = AGE_RANGE(answers.ages);
-      const full = { ...plan, math, link: site, audience: { all_egypt: answers.all_egypt, governorates: answers.governorates, age_min, age_max, gender: answers.gender, interests: plan.interests },
-        budget: { daily: answers.daily, days: answers.days, total: answers.daily * answers.days, mode: answers.budget_mode, recommended: recommendBudget(math) }, image_url: product.image_url, product_name: product.name_en, category: product.category || 'Other', business_name: biz.name, used_photo: !!img,
+      const full = { ...plan, math, link: hasSite ? site : '', audience: { all_egypt: answers.all_egypt, governorates: answers.governorates, age_min, age_max, gender: answers.gender, interests: plan.interests },
+        budget: { daily: answers.daily, days: answers.days, total: answers.daily * answers.days, mode: answers.budget_mode, recommended: recommendBudget(math) },
+        ...(fromPost ? { source: 'post', post: answers.post } : { source: 'new' }), image_url: fromPost && answers.post.picture ? answers.post.picture : product.image_url, product_name: product.name_en, category: product.category || 'Other', business_name: biz.name, used_photo: !!img,
         strategy: choice.strategy, touch: choice.touch };
 
       let saved;
