@@ -345,3 +345,12 @@
   rules (no "free delivery", max 3 ads, Facebook text limits) before anything goes to Facebook (`ad_rules` error).
 - Still open (bigger change, later): plans can still be saved without the AI (skips the daily AI limit); moving plan
   saving into a database function would close that.
+- Media-buying check against 2026 Meta practice (Andromeda/Advantage+): one campaign + one ad set + 2–3 distinct angles,
+  automatic placements, no edits in learning, +20% scaling, judge on cost not the "learning" label — all match.
+  Fixed: ads were published with Advantage+ audience OFF and the AI's interests as hard limits. Now Advantage+ audience
+  is ON (places + min age fixed; age range, gender, interests as suggestions), falling back to the fixed audience only
+  if Facebook refuses it (`meta.audience` = advantage/manual).
+- Gaps for later: (1) website ads optimise for link clicks (Traffic) — add Meta Pixel + Conversions API to Forsa
+  websites, then switch to Sales/Purchase; (2) messages go to Messenger only — add WhatsApp (most used in Egypt) when
+  the page has WhatsApp linked; (3) all ads use the same product photo — more photos/formats per product would give
+  Andromeda more creative variety.

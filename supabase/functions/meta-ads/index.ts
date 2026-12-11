@@ -87,10 +87,15 @@ export function trackedLink(appUrl, slugLink, planId) {
   return `${appUrl.replace(/\/?$/, '/')}?fad=${planId}#/s/${m[1]}`;
 }
 
-export function targetingFor(plan, regionKeys, interestIds) {
+// Advantage+ audience (Meta's 2026 default, works best with Andromeda): places and minimum age stay fixed; the AI's
+// age range, gender and interests become suggestions, and Meta finds the buyers from the ad itself.
+// manual = the older fixed audience, used only if Facebook refuses Advantage+ for this account.
+export function targetingFor(plan, regionKeys, interestIds, manual = false) {
   const a = plan.audience || {};
   const geo = regionKeys.length ? { regions: regionKeys.map((key) => ({ key })) } : { countries: ['EG'] };
-  const t = { geo_locations: geo, age_min: Math.max(18, num(a.age_min) || 18), age_max: Math.min(65, num(a.age_max) || 65), targeting_automation: { advantage_audience: 0 } };
+  const ageMin = Math.max(18, num(a.age_min) || 18); const ageMax = Math.min(65, num(a.age_max) || 65);
+  const t = manual ? { geo_locations: geo, age_min: ageMin, age_max: ageMax, targeting_automation: { advantage_audience: 0 } }
+    : { geo_locations: geo, age_min: Math.min(25, ageMin), age_max: 65, age_range: [ageMin, Math.max(ageMin, ageMax)], targeting_automation: { advantage_audience: 1 } };
   if (a.gender === 'men') t.genders = [1];
   if (a.gender === 'women') t.genders = [2];
   if (interestIds.length) t.flexible_spec = [{ interests: interestIds.map((id) => ({ id })) }];
@@ -280,11 +285,16 @@ export function createHandler({ url, anon, appId, appSecret, version = DEFAULT_V
       const build = async (m) => {
         const camp = await graph(`${link.ad_account_id}/campaigns`, { name, objective: m.objective, status: 'PAUSED', special_ad_categories: [], is_adset_budget_sharing_enabled: false, access_token: fb }, 'POST');
         campaignId = camp.id;
-        const adset = await graph(`${link.ad_account_id}/adsets`, {
+        const adsetFor = (manual) => graph(`${link.ad_account_id}/adsets`, {
           name: `${name} · audience`, campaign_id: campaignId, lifetime_budget: total * 100, start_time: start.toISOString(), end_time: end.toISOString(),
           billing_event: 'IMPRESSIONS', optimization_goal: m.optimization_goal, bid_strategy: 'LOWEST_COST_WITHOUT_CAP', destination_type: m.destination_type,
           promoted_object: m.destination_type === 'MESSENGER' ? { page_id: link.page_id } : undefined,
-          targeting: targetingFor(plan, regions, interests), status: 'PAUSED', access_token: fb }, 'POST');
+          targeting: targetingFor(plan, regions, interests, manual), status: 'PAUSED', access_token: fb }, 'POST');
+        let adset;
+        try { adset = await adsetFor(false); audience = 'advantage'; } catch (e) {
+          if (isPaymentError(e) || e?.code !== 'meta') throw e;
+          adset = await adsetFor(true); audience = 'manual'; // Facebook refused Advantage+ audience here: use the fixed audience
+        }
         const ads = [];
         const list = fromPost ? [{ angle: plan.ads?.[0]?.angle || 'Your post' }] : plan.ads || [];
         for (const [i, ad] of list.entries()) {
@@ -300,13 +310,13 @@ export function createHandler({ url, anon, appId, appSecret, version = DEFAULT_V
         await graph(campaignId, { status: 'ACTIVE', access_token: fb }, 'POST');
         return { adset, ads };
       };
-      let built; let mode = fromPost ? 'messages' : null;
+      let built; let mode = fromPost ? 'messages' : null; let audience = 'advantage';
       try { built = await build(map); } catch (e) {
         if (!fromPost || isPaymentError(e) || e?.code !== 'meta') throw e;
         await cleanUp(); built = await build(POST_ENGAGEMENT); mode = 'engagement';
       }
       const meta = { campaign_id: campaignId, adset_id: built.adset.id, ad_account_id: link.ad_account_id, page_id: link.page_id, ads: built.ads, image_hash: imageHash,
-        published_at: new Date(now()).toISOString(), end_time: end.toISOString(), lifetime_budget: total, link: site, regions, notes: [], recommendation: null,
+        published_at: new Date(now()).toISOString(), end_time: end.toISOString(), lifetime_budget: total, link: site, regions, notes: [], recommendation: null, audience,
         ...(fromPost ? { post_id: plan.post.id, post_mode: mode } : {}) };
       const saved = await rest(token, 'rpc/ad_plan_update_live', { method: 'POST', body: { p_plan: row.id, p_status: 'running', p_meta: meta, p_results: { spend: 0 } } });
       return json(200, { plan: saved });
