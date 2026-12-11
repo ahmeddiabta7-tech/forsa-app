@@ -335,3 +335,13 @@
   Daily review does not stop an engagement boost for "no messages"; it ends on the end date.
 - Tests: metatest (posts list, publish from post, engagement fallback, other-page refusal), adtest (post answers, plan,
   prompt, strategies), v21 Playwright (4 phones, EN/AR). Not tested on real Facebook yet.
+
+## Audit (11 Dec 2026)
+- Checked: build, all 4 server functions (syntax, login check, CORS), no secret/service key in the app (anon key only),
+  no unsafe HTML, links open safely, 950 texts complete in EN + AR with matching placeholders, 88 screens (EN/AR, 2 phones)
+  in demo mode with no errors, overflow or raw text.
+- Fixed (meta-ads): a seller could write an ad plan straight into the database (skipping the AI). Publishing now only
+  fetches Forsa's own product photos (app files or this project's public storage, no redirects) and re-checks the ad
+  rules (no "free delivery", max 3 ads, Facebook text limits) before anything goes to Facebook (`ad_rules` error).
+- Still open (bigger change, later): plans can still be saved without the AI (skips the daily AI limit); moving plan
+  saving into a database function would close that.

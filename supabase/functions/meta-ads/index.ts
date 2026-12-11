@@ -66,6 +66,21 @@ const POST_ENGAGEMENT = { objective: 'OUTCOME_ENGAGEMENT', optimization_goal: 'P
 export const isPostId = (id, pageId) => typeof id === 'string' && /^[A-Za-z0-9]{1,40}_\d{1,40}$/.test(id) && (!pageId || id.startsWith(`${pageId}_`));
 
 // Link on the ad: the seller's Forsa website with the plan id, so every order is credited to this ad.
+// Only Forsa's own product photos may be fetched for an ad: the app's own files, or this project's public storage.
+export function photoUrl(imageUrl, appUrl, supabaseUrl) {
+  const s = String(imageUrl || '');
+  if (/^https:\/\//i.test(s)) return s.startsWith(`${supabaseUrl}/storage/v1/object/public/`) && !s.includes('..') ? s : '';
+  if (!s || s.includes('..') || s.includes('//') || s.includes(':') || s.startsWith('\\')) return '';
+  return new URL(s.replace(/^\//, ''), appUrl.replace(/\/?$/, '/')).toString();
+}
+// Forsa's ad rules, checked again right before publishing (a plan could be written without the AI).
+const FREE = /(free\s+(delivery|shipping))|(توصيل|شحن)\s*(مجاني|مجانى|ببلاش|فري)|(الشحن|التوصيل)\s*علينا/i;
+export function adsBreakRules(ads) {
+  const list = Array.isArray(ads) ? ads : [];
+  return !list.length || list.length > 3 || list.some((a) => FREE.test(`${a?.primary_text || ''} ${a?.headline || ''}`)
+    || String(a?.primary_text || '').length > 2000 || String(a?.headline || '').length > 255);
+}
+
 export function trackedLink(appUrl, slugLink, planId) {
   const m = String(slugLink || '').match(/#\/s\/([a-z0-9-]+)/);
   if (!m) return '';
@@ -198,8 +213,9 @@ export function createHandler({ url, anon, appId, appSecret, version = DEFAULT_V
   }
 
   async function imageBytes(imageUrl) {
-    const u = /^https:\/\//.test(imageUrl) ? imageUrl : new URL(String(imageUrl || '').replace(/^\//, ''), appUrl).toString();
-    const r = await fetchFn(u);
+    const u = photoUrl(imageUrl, appUrl, url);
+    if (!u) throw new Error('Could not load the product photo');
+    const r = await fetchFn(u, { redirect: 'error' });
     if (!r.ok) throw new Error('Could not load the product photo');
     const buf = new Uint8Array(await r.arrayBuffer());
     if (buf.length > 8 * 1024 * 1024) throw new Error('The product photo is too big');
@@ -240,6 +256,7 @@ export function createHandler({ url, anon, appId, appSecret, version = DEFAULT_V
     if (acct.currency !== 'EGP') return json(400, { code: 'currency', message: `Your ad account uses ${acct.currency}. Forsa's AI needs an ad account in Egyptian pounds (EGP).` });
     const fromPost = plan.source === 'post';
     if (fromPost && !isPostId(plan.post?.id, link.page_id)) return json(400, { code: 'post_page', message: 'This post is on a different Facebook page. Choose the page the post is on, then publish again.' });
+    if (!fromPost && adsBreakRules(plan.ads)) return json(400, { code: 'ad_rules', message: 'This ad breaks Forsa’s ad rules (for example "free delivery"). Ask the AI to change it, then approve again.' });
     const map = fromPost ? OBJECTIVE_MAP.messages : OBJECTIVE_MAP[plan.objective] || OBJECTIVE_MAP.messages;
     const site = !fromPost && plan.objective === 'website_sales' ? trackedLink(appUrl, plan.link, row.id) : '';
     if (!fromPost && plan.objective === 'website_sales' && !site) return json(400, { code: 'no_site' });
