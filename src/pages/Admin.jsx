@@ -4,7 +4,7 @@ import { Button, Field, Header, Spinner, ErrorBox, useLoad, Sheet, money, date, 
 import { CATEGORIES, GOVERNORATES } from '../lib/i18n.js';
 import * as api from '../lib/api.js';
 
-const TABS = ['Orders', 'Products', 'Shipping', 'Websites', 'Manufacturing', 'Sellers', 'AI ads', 'Ideas', 'Services', 'Partners'];
+const TABS = ['Orders', 'Products', 'Shipping', 'Websites', 'Manufacturing', 'Sellers', 'AI ads', 'Services', 'Partners'];
 const STATUSES = ['pending', 'confirmed', 'shipped', 'delivered', 'returned', 'cancelled'];
 const PAY_METHODS = { instapay: 'InstaPay', vodafone_cash: 'Vodafone Cash', bank: 'Bank account' };
 
@@ -22,7 +22,6 @@ export function Admin({ notify }) {
       {tab === 'Websites' && <><AdminWebsites notify={notify} /><AdminConnections notify={notify} /></>}
       {tab === 'Sellers' && <AdminSellers notify={notify} />}
       {tab === 'AI ads' && <><AdminAdPlans /><AdminFacebook notify={notify} /><AdminAdLessons notify={notify} /></>}
-      {tab === 'Ideas' && <AdminIdeas notify={notify} />}
       {tab === 'Services' && <AdminServices notify={notify} />}
       {tab === 'Partners' && <AdminPartners notify={notify} />}
       {tab === 'Manufacturing' && <AdminManufacturing notify={notify} />}
@@ -452,29 +451,6 @@ function PayoutForm({ seller, onClose, onSaved }) {
         <button type="submit" className="btn btn-primary block">Save payout</button>
       </form>
     </Sheet>
-  );
-}
-
-function AdminIdeas({ notify }) {
-  const { loading, data, error, reload } = useLoad(() => api.adminIdeas(), []);
-  if (loading) return <Spinner />;
-  if (error) return <ErrorBox error={error} onRetry={reload} />;
-  if (!data.length) return <div className="card empty"><p>No ideas submitted yet.</p></div>;
-  async function change(i, status) { try { await api.setIdeaStatus(i.id, status); notify('Idea updated'); reload(); } catch (e) { notify(e.message); } }
-  return (
-    <div className="list">
-      {data.map((i) => (
-        <div key={i.id} className="card">
-          <div className="row-between"><b>{i.title}</b><span className="muted small">{date(i.created_at, 'en')}</span></div>
-          <p className="small">{i.problem}</p>
-          {(i.customer || i.revenue_model || i.needs) && <p className="small">{i.customer ? <>Customer: {i.customer}<br /></> : null}{i.revenue_model ? <>Money: {i.revenue_model}<br /></> : null}{i.needs ? <>Needs: {i.needs}</> : null}</p>}
-          <p className="small muted">{i.sector} · {i.stage} · Funding {money(i.funding_needed, 'en')} · {i.profiles?.full_name} · {i.profiles?.phone}</p>
-          <select aria-label="Idea status" value={i.status} onChange={(e) => change(i, e.target.value)}>
-            {['new', 'reviewing', 'matched', 'declined'].map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
-        </div>
-      ))}
-    </div>
   );
 }
 

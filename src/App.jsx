@@ -126,7 +126,7 @@ export default function App() {
       case 'earnings': screen = <Earnings data={data} />; break;
       case 'more': screen = <More onLogout={logout} notify={notify} onProfileSaved={() => api.getProfile().then(setProfile)} />; break;
       case 'plan': screen = <Plan data={data} />; break;
-      case 'dashboard': case 'idea': case 'ideas': screen = <Dashboard />; break;
+      case 'dashboard': screen = <Dashboard />; break;
       case 'analytics': screen = <Analytics data={data} reload={reload} notify={notify} />; break;
       case 'business': screen = <MyBusiness id={b} data={data} reload={reload} notify={notify} unread={unread} />; break;
       case 'make': {
@@ -150,8 +150,8 @@ export default function App() {
   const [, section] = route.split('/');
   const showNav = profile && profile.role !== 'agency' && !booting && !recovery && section !== 'admin' && section !== 's' && !LEGAL[route];
   const tabs = [['home', 'home', 'home'], ['products', 'grid', 'products'], ['orders', 'box', 'orders'], ['business', 'store', 'bizTab'], ['services', 'megaphone', 'services'], ['dashboard', 'chart', 'dashboard']];
-  const active = ['product', 'make'].includes(section) ? 'products' : ['inbox', 'advisor', 'website', 'connect'].includes(section) ? 'business' : ['idea', 'ideas'].includes(section) ? 'dashboard' : ['chat', 'ads'].includes(section) ? 'services'
-    : section === 'analytics' ? 'business' : section === 'earnings' ? 'home' : section || 'home';
+  const active = ['product', 'make'].includes(section) ? 'products' : ['inbox', 'advisor', 'website', 'connect'].includes(section) ? 'business' : ['chat', 'ads'].includes(section) ? 'services'
+    : section === 'analytics' ? 'business' : section === 'earnings' ? 'home' : tabs.some(([k]) => k === section) ? section : 'home';
 
   return (
     <AppCtx.Provider value={ctx}>

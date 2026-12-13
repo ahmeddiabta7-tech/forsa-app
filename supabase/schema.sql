@@ -87,19 +87,6 @@ create table if not exists public.subscription_payments (
   reviewed_at timestamptz
 );
 
--- ---------- Submitted ideas ----------
-create table if not exists public.ideas (
-  id              uuid primary key default gen_random_uuid(),
-  user_id         uuid not null references public.profiles(id) on delete cascade,
-  title           text not null,
-  problem         text not null,
-  sector          text not null,
-  stage           text not null check (stage in ('idea','prototype','selling')),
-  funding_needed  integer default 0,
-  status          text not null default 'new' check (status in ('new','reviewing','matched','declined')),
-  created_at      timestamptz not null default now()
-);
-
 -- ============================================================
 -- Helper functions
 -- ============================================================
@@ -223,15 +210,6 @@ end $$;
 drop trigger if exists subs_pending on public.subscription_payments;
 create trigger subs_pending before insert on public.subscription_payments
   for each row execute function public.force_pending();
-drop trigger if exists ideas_pending on public.ideas;
-create or replace function public.force_new_idea() returns trigger
-language plpgsql as $$
-begin
-  if not public.is_admin() then new.status := 'new'; end if;
-  return new;
-end $$;
-create trigger ideas_pending before insert on public.ideas
-  for each row execute function public.force_new_idea();
 
 -- ============================================================
 -- Row Level Security
@@ -241,7 +219,6 @@ alter table public.products enable row level security;
 alter table public.orders enable row level security;
 alter table public.payouts enable row level security;
 alter table public.subscription_payments enable row level security;
-alter table public.ideas enable row level security;
 
 -- profiles
 drop policy if exists "own profile read" on public.profiles;
@@ -278,13 +255,6 @@ create policy "subs create" on public.subscription_payments for insert with chec
 drop policy if exists "subs admin update" on public.subscription_payments;
 create policy "subs admin update" on public.subscription_payments for update using (public.is_admin());
 
--- ideas
-drop policy if exists "ideas read" on public.ideas;
-create policy "ideas read" on public.ideas for select using (user_id = auth.uid() or public.is_admin());
-drop policy if exists "ideas create" on public.ideas;
-create policy "ideas create" on public.ideas for insert with check (user_id = auth.uid());
-drop policy if exists "ideas admin update" on public.ideas;
-create policy "ideas admin update" on public.ideas for update using (public.is_admin());
 
 -- ============================================================
 -- Storage bucket for product photos (public read, admin upload)
@@ -313,10 +283,6 @@ alter default privileges in schema public grant usage, select on sequences to au
 -- V1.1 additions (same as supabase/v1_1.sql)
 -- ============================================================
 
--- ---------- Ideas: extra guided fields ----------
-alter table public.ideas add column if not exists customer      text default '';
-alter table public.ideas add column if not exists revenue_model text default '';
-alter table public.ideas add column if not exists needs         text default '';
 
 -- ---------- Service requests (marketing agencies, media buying, ...) ----------
 create table if not exists public.service_requests (
@@ -3103,3 +3069,12 @@ revoke execute on function public.ad_review_queue(text) from public;
 revoke execute on function public.ad_review_save(text, uuid, text, jsonb, jsonb, jsonb) from public;
 grant execute on function public.ad_review_queue(text) to anon, authenticated;
 grant execute on function public.ad_review_save(text, uuid, text, jsonb, jsonb, jsonb) to anon, authenticated;
+
+-- ============================================================
+-- V1.23: Ideas feature removed (same as supabase/v1_23.sql)
+-- ============================================================
+-- v1.23 (13 Dec 2026): remove the Ideas feature completely.
+-- WARNING: this permanently deletes every submitted idea. It cannot be undone.
+-- Re-runnable: safe to run more than once.
+drop table if exists public.ideas cascade;
+drop function if exists public.force_new_idea();

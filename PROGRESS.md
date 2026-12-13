@@ -365,3 +365,15 @@
 - Tests: demo mode, EN + AR, 390px and 360px — tab bar, active tab, no horizontal scroll, no console errors, analytics link,
   old links; screenshots checked.
 - Open question before launch: which seller data the community dashboard may show (privacy) — see below.
+
+## v1.23 (13 Dec 2026) — Ideas feature removed completely
+- Decision (Ahmed): remove every trace of Ideas. Removed: Admin → Ideas tab, the ideas data functions in `api.js`,
+  all idea texts (EN + AR), the old `#/idea(s)` links (now open Home), the ideas guide styles, ideas in demo data
+  (old demo data on a device is cleaned on load). The AI advisor's description of the app now says "community Dashboard
+  (coming soon)" instead of Ideas (`supabase/functions/advisor` — needs a redeploy of the advisor function to take effect).
+- `supabase/schema.sql` no longer creates the ideas table, its trigger or its policies.
+- **`supabase/v1_23.sql`** drops the `ideas` table and the `force_new_idea` function. This PERMANENTLY deletes all
+  submitted ideas. Run only after Ahmed confirms. (Old file `v1_1.sql` still mentions ideas as history.)
+- Small fix: any unknown link now highlights the Home tab.
+- Tests: demo mode EN + AR, 390/360px — Dashboard tab, every admin tab opens with no errors (caught and fixed a removed
+  `SERVICE_NAMES` line during the change), no Ideas tab in admin, demo data cleaned, no horizontal scroll.

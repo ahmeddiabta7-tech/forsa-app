@@ -17,9 +17,10 @@ function demoLoad() {
       user: null,
       profiles: [],
       products: DEMO_PRODUCTS.map((p, i) => ({ ...p, id: `p${i + 1}`, active: true, created_at: new Date().toISOString() })),
-      orders: [], payouts: [], subscription_payments: [], ideas: [], seq: 1000,
+      orders: [], payouts: [], subscription_payments: [], seq: 1000,
     };
   }
+  delete d.ideas; // the Ideas feature was removed (v1.23)
   if (!d.service_requests) d.service_requests = [];
   if (!d.expenses) d.expenses = [];
   ['businesses', 'business_products', 'messages', 'chat_reads', 'custom_requests', 'custom_request_costs', 'ai_messages', 'ai_usage', 'websites', 'store_connections', 'external_orders', 'ad_plans', 'ad_lessons', 'brand_memory', 'meta_connections', 'meta_links'].forEach((k) => { if (!d[k]) d[k] = []; });
@@ -226,18 +227,6 @@ export async function myPayouts() {
   return demo.payouts.filter((p) => p.seller_id === meId()).sort((a, b) => b.paid_at.localeCompare(a.paid_at));
 }
 
-// ---------- Ideas ----------
-export async function myIdeas() {
-  if (live) return db.select('ideas', `select=*&user_id=eq.${getSession()?.user?.id}&order=created_at.desc`);
-  return demo.ideas.filter((i) => i.user_id === meId()).sort(byNewest);
-}
-
-export async function submitIdea(i) {
-  if (live) return db.insert('ideas', { ...i, user_id: getSession()?.user?.id });
-  const row = { ...i, id: uid(), user_id: meId(), status: 'new', created_at: now() };
-  demo.ideas.push(row); demoSave(); return row;
-}
-
 // ---------- Service requests ----------
 export async function myRequests({ all = false } = {}) {
   if (live) return db.select('service_requests', `select=*,businesses(name)&user_id=eq.${getSession()?.user?.id}${all ? '' : '&service=neq.custom_product'}&order=created_at.desc`);
@@ -328,16 +317,6 @@ export async function recordPayout(row) {
   const data = { ...row, amount: Number(row.amount) };
   if (live) return db.insert('payouts', data);
   const r = { ...data, id: uid(), paid_at: now() }; demo.payouts.push(r); demoSave(); return r;
-}
-
-export async function adminIdeas() {
-  if (live) return db.select('ideas', 'select=*,profiles(full_name,phone,email)&order=created_at.desc&limit=300');
-  return demo.ideas.map((i) => ({ ...i, profiles: pick(demo.profiles.find((p) => p.id === i.user_id)) })).sort(byNewest);
-}
-
-export async function setIdeaStatus(id, status) {
-  if (live) return db.update('ideas', `id=eq.${id}`, { status });
-  const i = demo.ideas.find((x) => x.id === id); i.status = status; demoSave(); return i;
 }
 
 export async function adminRequests() {
