@@ -354,3 +354,14 @@
   websites, then switch to Sales/Purchase; (2) messages go to Messenger only — add WhatsApp (most used in Egypt) when
   the page has WhatsApp linked; (3) all ads use the same product photo — more photos/formats per product would give
   Andromeda more creative variety.
+
+## v1.22 (13 Dec 2026) — Dashboard tab replaces Ideas
+- Decision (Ahmed): the idea-submission option is removed from the seller app. The last tab is now **Dashboard** (chart icon).
+- Dashboard = the Forsa **community dashboard** (sellers, how much they sell and earn, top sellers of the month). For now it
+  shows only **"Coming soon"** with what it will show and a link to the seller's own analytics. No numbers are shown, so
+  nobody sees an empty community. To be opened once Forsa has enough sellers (content still to be decided).
+- Old links `#/idea` and `#/ideas` open the Dashboard. Ideas already submitted stay in the database; Admin → Ideas still lists them.
+- No database change. New texts in EN + AR. New icons: users, trophy.
+- Tests: demo mode, EN + AR, 390px and 360px — tab bar, active tab, no horizontal scroll, no console errors, analytics link,
+  old links; screenshots checked.
+- Open question before launch: which seller data the community dashboard may show (privacy) — see below.

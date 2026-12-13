@@ -1,4 +1,4 @@
-// Growth pages: Analytics (charts + smart tips), Ideas tab, Services.
+// Growth pages: Analytics (charts + smart tips), Dashboard tab, Services.
 import React, { useEffect, useState } from 'react';
 import { useApp, Button, Field, Header, Spinner, ErrorBox, useLoad, Sheet, Icon, go, money, num, date, pname, planState, weekdayName } from '../core.jsx';
 import { SERVICES, COST_CATEGORIES } from '../lib/i18n.js';
@@ -230,65 +230,30 @@ function Ring({ value, label, lang }) {
   );
 }
 
-// ---------- Ideas tab ----------
-export function Ideas({ notify }) {
-  const { t, lang } = useApp();
-  const { loading, data, error, reload } = useLoad(() => api.myIdeas(), []);
-  const empty = { title: '', problem: '', customer: '', revenue_model: '', sector: '', stage: 'idea', needs: '', funding_needed: '' };
-  const [f, setF] = useState(empty);
-  const [errors, setErrors] = useState({});
-  const [busy, setBusy] = useState(false);
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
-  async function submit(ev) {
-    ev.preventDefault();
-    const e = {};
-    ['title', 'problem', 'customer', 'sector'].forEach((k) => { if (!f[k].trim()) e[k] = t('required'); });
-    setErrors(e);
-    if (Object.keys(e).length) return;
-    setBusy(true);
-    try { await api.submitIdea({ ...f, funding_needed: Number(String(f.funding_needed).replace(/[^\d]/g, '')) || 0 }); setF(empty); notify(t('ideaSent')); reload(); }
-    catch (err) { notify(err.message); }
-    finally { setBusy(false); }
-  }
-  const guide = [1, 2, 3, 4, 5];
+// ---------- Dashboard tab (community) ----------
+// Shows "Coming soon" until Forsa has enough sellers. No numbers are shown before launch.
+export function Dashboard() {
+  const { t } = useApp();
+  const soon = [['users', 'dashWill1'], ['chart', 'dashWill2'], ['trophy', 'dashWill3']];
   return (
     <div className="screen">
-      <Header title={t('ideas')} />
-      <h1 className="page-title">{t('idea')}</h1>
-      <p className="lead">{t('ideaLead')}</p>
-      <div className="section-head"><h2>{t('ideaGuide')}</h2></div>
-      <ol className="guide">
-        {guide.map((i) => <li key={i}><span className="n">{num(i, lang)}</span><div><b>{t(`ig${i}t`)}</b><p>{t(`ig${i}d`)}</p></div></li>)}
-      </ol>
-      <form onSubmit={submit} noValidate className="card stack">
-        <Field id="id-title" label={t('ideaTitle')} error={errors.title}><input id="id-title" value={f.title} onChange={set('title')} /></Field>
-        <Field id="id-problem" label={t('ideaProblem')} error={errors.problem}><textarea id="id-problem" rows="3" value={f.problem} onChange={set('problem')} /></Field>
-        <Field id="id-customer" label={t('ideaCustomer')} error={errors.customer}><input id="id-customer" value={f.customer} onChange={set('customer')} /></Field>
-        <Field id="id-money" label={t('ideaMoney')}><input id="id-money" value={f.revenue_model} onChange={set('revenue_model')} /></Field>
-        <Field id="id-sector" label={t('sector')} error={errors.sector}><input id="id-sector" value={f.sector} onChange={set('sector')} /></Field>
-        <Field id="id-stage" label={t('stage')}>
-          <select id="id-stage" value={f.stage} onChange={set('stage')}>
-            {['idea', 'prototype', 'selling'].map((s) => <option key={s} value={s}>{t(`stage_${s}`)}</option>)}
-          </select>
-        </Field>
-        <Field id="id-needs" label={t('ideaNeeds')}><textarea id="id-needs" rows="2" value={f.needs} onChange={set('needs')} /></Field>
-        <Field id="id-fund" label={t('funding')}><input id="id-fund" inputMode="numeric" value={f.funding_needed} onChange={set('funding_needed')} dir="ltr" /></Field>
-        <button type="submit" className="btn btn-primary block" disabled={busy}>{busy ? t('loading') : t('submitIdea')}</button>
-      </form>
-      {loading ? <Spinner /> : error ? <ErrorBox error={error} onRetry={reload} /> : (data || []).length > 0 && (
-        <>
-          <div className="section-head"><h2>{t('myIdeas')}</h2></div>
-          <div className="list">
-            {data.map((i) => (
-              <div key={i.id} className="order-row static">
-                <Icon name="bulb" />
-                <div className="or-main"><b>{i.title}</b><span className="muted small">{date(i.created_at, lang)}</span></div>
-                <span className={`pill pill-${i.status === 'matched' ? 'delivered' : i.status === 'declined' ? 'cancelled' : 'pending'}`}>{t(`idea_${i.status}`)}</span>
-              </div>
-            ))}
+      <Header title={t('dashboard')} />
+      <div><span className="pill pill-pending" style={{ display: 'inline-block' }}>{t('comingSoon')}</span></div>
+      <h1 className="page-title">{t('dashTitle')}</h1>
+      <p className="lead">{t('dashSoonLead')}</p>
+      <div className="section-head"><h2>{t('dashWhat')}</h2></div>
+      <div className="list">
+        {soon.map(([icon, key]) => (
+          <div key={key} className="order-row static">
+            <Icon name={icon} />
+            <div className="or-main"><b style={{ whiteSpace: 'normal' }}>{t(key)}</b></div>
           </div>
-        </>
-      )}
+        ))}
+      </div>
+      <div className="card stack" style={{ marginTop: 16 }}>
+        <p>{t('dashMeanwhile')}</p>
+        <a href="#/analytics" className="btn btn-primary block">{t('seeAnalytics')}</a>
+      </div>
     </div>
   );
 }

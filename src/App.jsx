@@ -3,7 +3,7 @@ import { AppCtx, useLangState, useRoute, go, Icon, Spinner, Toast, ErrorBox } fr
 import { Intro, Welcome, Signup, Login, Forgot, ResetPassword, CheckEmail } from './pages/Auth.jsx';
 import { Home, Products, ProductDetail, Orders, Earnings } from './pages/Seller.jsx';
 import { Plan, More } from './pages/Account.jsx';
-import { Analytics, Ideas, Services } from './pages/Grow.jsx';
+import { Analytics, Dashboard, Services } from './pages/Grow.jsx';
 import { MyBusiness } from './pages/Business.jsx';
 import { ChatPage, AgencyHome } from './pages/Chat.jsx';
 import { MakeHome, ManufacturerPage, CustomRequestPage, Inbox } from './pages/Make.jsx';
@@ -126,7 +126,7 @@ export default function App() {
       case 'earnings': screen = <Earnings data={data} />; break;
       case 'more': screen = <More onLogout={logout} notify={notify} onProfileSaved={() => api.getProfile().then(setProfile)} />; break;
       case 'plan': screen = <Plan data={data} />; break;
-      case 'idea': case 'ideas': screen = <Ideas notify={notify} />; break;
+      case 'dashboard': case 'idea': case 'ideas': screen = <Dashboard />; break;
       case 'analytics': screen = <Analytics data={data} reload={reload} notify={notify} />; break;
       case 'business': screen = <MyBusiness id={b} data={data} reload={reload} notify={notify} unread={unread} />; break;
       case 'make': {
@@ -149,8 +149,8 @@ export default function App() {
 
   const [, section] = route.split('/');
   const showNav = profile && profile.role !== 'agency' && !booting && !recovery && section !== 'admin' && section !== 's' && !LEGAL[route];
-  const tabs = [['home', 'home', 'home'], ['products', 'grid', 'products'], ['orders', 'box', 'orders'], ['business', 'store', 'bizTab'], ['services', 'megaphone', 'services'], ['ideas', 'bulb', 'ideas']];
-  const active = ['product', 'make'].includes(section) ? 'products' : ['inbox', 'advisor', 'website', 'connect'].includes(section) ? 'business' : section === 'idea' ? 'ideas' : ['chat', 'ads'].includes(section) ? 'services'
+  const tabs = [['home', 'home', 'home'], ['products', 'grid', 'products'], ['orders', 'box', 'orders'], ['business', 'store', 'bizTab'], ['services', 'megaphone', 'services'], ['dashboard', 'chart', 'dashboard']];
+  const active = ['product', 'make'].includes(section) ? 'products' : ['inbox', 'advisor', 'website', 'connect'].includes(section) ? 'business' : ['idea', 'ideas'].includes(section) ? 'dashboard' : ['chat', 'ads'].includes(section) ? 'services'
     : section === 'analytics' ? 'business' : section === 'earnings' ? 'home' : section || 'home';
 
   return (
