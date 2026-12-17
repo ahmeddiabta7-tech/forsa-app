@@ -62,10 +62,18 @@ export function Home({ data }) {
   return (
     <div className="screen home">
       <div className="page-top">
-        <span className="hello-line">{greeting(t)}{firstName ? `${lang === 'ar' ? '،' : ','} ${firstName}` : ''}</span>
+        <span className="wm-tile" aria-label="Forsa">Forsa</span>
         <div className="row" style={{ alignItems: 'center', flexWrap: 'nowrap' }}><LangSwitch /><AccountButton /></div>
       </div>
-      <h1 className="headline">{t('welcomeBack')}</h1>
+      <h1 className="headline">{greeting(t)}{firstName ? `${lang === 'ar' ? '،' : ','} ${firstName}` : ''}<span>{t('welcomeBack')}</span></h1>
+      <nav className="steps-row" aria-label={t('quickSteps')}>
+        {[['/orders/new', 'plus', 'newOrder', true], ['/products', 'grid', 'products'], ['/business', 'store', 'myBusiness'], ['/services', 'megaphone', 'services']].map(([to, icon, label, main]) => (
+          <button type="button" key={to} className={`step-dot${main ? ' main' : ''}`} onClick={() => go(to)}>
+            <span className="ring"><span className="in"><Icon name={icon} size={22} /></span></span>
+            <span className="lbl">{t(label)}</span>
+          </button>
+        ))}
+      </nav>
       <BalanceCard plan={plan} balance={sum.balance} />
       {!plan.unlocked && <div className="rules-note"><Icon name="lock" size={16} /><p>{t('planM1')} {t('planSkip')}</p></div>}
       {(data.businesses || []).length === 0 && (
@@ -91,6 +99,7 @@ export function Home({ data }) {
           {tips[0] && <span className="tipline"><b className="small">{t('tip')}: </b>{tipText(tips[0], t, lang)}</span>}
         </div>
       </div>
+      <StartWith />
       <div className="section-head"><h2>{t('recentOrders')}</h2>{data.orders.length > 0 && <a href="#/orders">{t('seeAll')}</a>}</div>
       {data.orders.length === 0 ? (
         <div className="card empty"><p>{t('noOrdersYet')}</p><Button onClick={() => go('/orders/new')}>+ {t('newOrder')}</Button><button type="button" className="link-btn small" onClick={() => go('/products')}>{t('browse')}</button></div>
@@ -98,6 +107,28 @@ export function Home({ data }) {
         <div className="list">{data.orders.slice(0, 3).map((o) => <OrderRow key={o.id} o={o} />)}</div>
       )}
     </div>
+  );
+}
+
+// Home: a short strip of ready products to open and start selling (display only).
+function StartWith() {
+  const { t, lang } = useApp();
+  const { data } = useLoad(() => api.listProducts(), []);
+  const list = (data || []).filter((p) => !p.owner_id).slice(0, 6);
+  if (!list.length) return null;
+  return (
+    <section className="stack" aria-label={t('startWith')}>
+      <div className="section-head"><h2>{t('startWith')}</h2><a href="#/products">{t('seeAll')}</a></div>
+      <div className="hstrip">
+        {list.map((p) => (
+          <button type="button" key={p.id} className="hcard" onClick={() => go(`/product/${p.id}`)}>
+            <span className="hph"><img src={imgSrc(p.image_url)} alt="" loading="lazy" /></span>
+            <b>{pname(p, lang)}</b>
+            <span className="earn">{t('youEarn')} {money((p.suggested_price - p.wholesale_price) - feeFor(p, p.suggested_price - p.wholesale_price), lang)}</span>
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }
 

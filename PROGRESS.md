@@ -2,6 +2,18 @@
 
 > Pending change requests from Advisor mode: see `REQUESTS.md`.
 
+## Version 2.0 — Dec 2026 (new "Coach" look, no feature changes)
+- New look chosen by Ahmed from 3 design directions. **Same Forsa colours** (ivory, black, green/amber/red); every
+  feature, rule, screen and flow is unchanged.
+- Type: Space Grotesk for titles and numbers, DM Sans for text (IBM Plex Sans Arabic unchanged for Arabic).
+- Softer, rounder cards and buttons; pill-shaped chips, search and switches; photo-first product cards (no box).
+- Tab bar is now a floating black pill above the bottom edge (same 6 tabs, active tab in ivory).
+- Home: "Forsa" wordmark tile, two-tone greeting, 4 quick-step circles (New order, Products, My Business, Services —
+  shortcuts to existing screens), and a "Products to start with" strip (opens the product page). Everything else stays.
+- Product page: content sits on a rounded sheet over the photo, round info chips, green "you earn" box, new slider look.
+- Splash: wordmark in a black rounded tile. All styling is one block at the end of `src/styles.css` ("v2.0 · Coach").
+- Tested in demo mode: English + Arabic, 390px + 360px, 12 screens each, no errors, no horizontal scroll.
+
 ## Version 1.19 — Nov 2026 (AI media buyer: Facebook publishing ready, switched off until Meta day)
 - **Facebook connection** (Services → Media buying → AI ads): "Connect Facebook" opens Facebook's own login (no password
   to Forsa) → the seller picks the page + ad account (EGP only) for each business → "Disconnect" any time (pauses running
