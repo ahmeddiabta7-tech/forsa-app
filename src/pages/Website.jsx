@@ -128,9 +128,33 @@ function ItemLook({ p, it, onChange, onError }) {
   );
 }
 
+// The words on a ready template. Empty = the default wording (shown as the placeholder).
+function ReadyTexts({ kind, texts, brand, onChange }) {
+  const { t } = useApp();
+  const keys = ['headline', 'subtitle', 'button', ...(kind === 'bold' ? ['strip'] : []), ...(kind !== 'bold' ? ['featured_title'] : []), 'products_title',
+    ...(kind === 'classic' || kind === 'bold' ? ['trust1', 'trust2', 'trust3'] : []), 'about_title', 'footer_note'];
+  const def = {
+    headline: kind === 'bold' ? t('rtxt_headline_bold') : (brand || t('webBrandName')), subtitle: kind === 'bold' ? t('storeFeaturedProduct') : t('storeCod'),
+    button: kind === 'bold' ? t('storeOrderNow') : t('storeShopNow'), strip: t('storeCod'), featured_title: t('storeFeatured'),
+    products_title: kind === 'bold' ? t('storeMore') : t('storeAll'), trust1: t('storeTrust1'), trust2: t('storeTrust2'), trust3: t('storeTrust3'),
+    about_title: kind === 'elegant' ? t('storeStory') : t('storeAboutUs'), footer_note: t('storeCod'),
+  };
+  return (
+    <section className="card stack">
+      <h3>{t('rtxt_title')}</h3>
+      <p className="small muted">{t('rtxt_hint')}</p>
+      {keys.map((k) => (
+        <Field key={k} id={`rt-${k}`} label={t(`rtxt_${k}`)}>
+          <input id={`rt-${k}`} maxLength={api.TEXT_LIMITS[k]} value={texts[k] || ''} placeholder={def[k]} onChange={(e) => onChange(k, e.target.value)} />
+        </Field>
+      ))}
+    </section>
+  );
+}
+
 // ---------- Website builder ----------
 const blank = (w, business) => ({
-  slug: w.slug || '', template: w.template || 'classic', style: api.styleOf(w), brand_name: w.brand_name || business?.name || '', about: w.about || '', color: w.color || 'black',
+  slug: w.slug || '', template: w.template || 'classic', style: api.styleOf(w), texts: { ...(w.texts || {}) }, brand_name: w.brand_name || business?.name || '', about: w.about || '', color: w.color || 'black',
   logo_url: w.logo_url || '', cover_url: w.cover_url || '', instagram: w.instagram || '', tiktok: w.tiktok || '', facebook: w.facebook || '', items: w.items || [],
 });
 
@@ -211,6 +235,24 @@ export function WebsiteBuilder({ bizId, data, notify }) {
       {w.published && w.slug && <ShareCard slug={w.slug} brand={w.brand_name} notify={notify} />}
 
       <section className="card stack">
+        <h3>{t('readyTpl')}</h3>
+        <p className="small muted">{t('readyTplHint')}</p>
+        <div className="rtpl-pick" role="radiogroup" aria-label={t('readyTpl')}>
+          {api.READY_TEMPLATES.map((k) => (
+            <button type="button" key={k} role="radio" aria-checked={f.style.ready === k} className="tpl-opt" onClick={() => setF({ ...f, style: { ...f.style, ready: k } })}>
+              <span className={`rtpl-thumb rt-${k}`} style={{ '--brand': api.brandHex(f.color) }}><i /><i /><i /><i /><i /></span>
+              <b>{t(`rtpl_${k}`)}</b><span className="small muted">{t(`rtpl_${k}_d`)}</span>
+            </button>
+          ))}
+        </div>
+        {f.style.ready
+          ? <button type="button" className="btn btn-ghost block" onClick={() => { const { ready, ...rest } = f.style; setF({ ...f, style: rest }); }}>{t('readyOwn')}</button>
+          : <p className="small muted">{t('readyNoneNote')}</p>}
+      </section>
+
+      {f.style.ready && <ReadyTexts kind={f.style.ready} texts={f.texts || {}} brand={f.brand_name} onChange={(k, v) => setF({ ...f, texts: { ...(f.texts || {}), [k]: v } })} />}
+
+      {!f.style.ready && <section className="card stack">
         <h3>{t('webTemplate')}</h3>
         <p className="small muted">{t('webTemplateHint')}</p>
         <div className="tpl-pick" role="radiogroup" aria-label={t('webTemplate')}>
@@ -223,7 +265,7 @@ export function WebsiteBuilder({ bizId, data, notify }) {
             );
           })}
         </div>
-      </section>
+      </section>}
 
       <section className="card stack">
         <h3>{t('webDesign')}</h3>
@@ -238,7 +280,7 @@ export function WebsiteBuilder({ bizId, data, notify }) {
             </label>
           </div>
         </div>
-        {Object.entries(api.STYLE_OPTIONS).map(([k, vals]) => (
+        {!f.style.ready && Object.entries(api.STYLE_OPTIONS).map(([k, vals]) => (
           <div key={k}>
             <span className="label-like">{t(`st_${k}`)}</span>
             <div className="chips wrap opt-chips" role="radiogroup" aria-label={t(`st_${k}`)}>
@@ -342,9 +384,118 @@ export function storeVars(store) {
   return { '--brand': hex, '--on-brand': on, '--brand-ink': on === '#ffffff' ? hex : '#161616' };
 }
 
+// ---------- Ready store templates (v2.3): Classic, Minimal, Elegant, Bold ----------
+// A real store page: menu, banner, products with an Order button, short About, footer. Ordering is the same sheet as before.
+function ReadyStore({ store, preview, onPick, st }) {
+  const { t, lang } = useApp();
+  const kind = st.ready;
+  const tx = store.texts || {};
+  const T = (k, def) => (tx[k] && String(tx[k]).trim()) || def;
+  const items = store.items || [];
+  const featured = st.show_featured ? items.filter((i) => i.featured) : [];
+  const hero = kind === 'bold' ? (featured[0] || items[0]) : null;
+  const rest = hero ? items.filter((i) => i.id !== hero.id) : items;
+  const socials = st.show_social ? ['instagram', 'tiktok', 'facebook'].map((k) => [k, socialUrl(k, store[k])]).filter(([, u]) => u) : [];
+  const label = (k) => (k === 'instagram' ? 'Instagram' : k === 'tiktok' ? 'TikTok' : 'Facebook');
+  const about = st.show_about && store.about;
+  const cover = store.cover_url || items[0]?.image_url || '';
+  const root = React.useRef(null);
+  const jump = (id) => { if (!preview) root.current?.querySelector(`[data-sec="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  const pick = (p) => { if (!preview && !p.sold_out) onPick?.(p); };
+  const card = (p) => (
+    <button type="button" key={p.id} className="rs-card" onClick={() => pick(p)} disabled={preview || p.sold_out} tabIndex={preview ? -1 : undefined}>
+      <span className="rs-im"><img src={imgSrc(p.image_url)} alt="" loading="lazy" /></span>
+      <b className="rs-name" dir="auto">{pname(p, lang)}</b>
+      <span className="rs-price">{money(p.price, lang)}</span>
+      <span className="rs-order">{p.sold_out ? t('soldOut') : t('storeOrder')}</span>
+    </button>
+  );
+  const trust = (
+    <div className="rs-trust">
+      <span><Icon name="truck" size={20} />{T('trust1', t('storeTrust1'))}</span>
+      <span><Icon name="globe" size={20} />{T('trust2', t('storeTrust2'))}</span>
+      <span><Icon name="check" size={20} />{T('trust3', t('storeTrust3'))}</span>
+    </div>
+  );
+  const logo = <span className="rs-logo">{store.logo_url ? <img src={store.logo_url} alt="" /> : (store.brand_name || '?').charAt(0).toUpperCase()}</span>;
+  return (
+    <div ref={root} className={`rstore rs-${kind}`} style={storeVars(store)}>
+      {kind === 'bold' && <div className="rs-strip">{T('strip', t('storeCod'))}</div>}
+      <header className="rs-nav">
+        <div className="rs-nav-top">
+          <span className="rs-brand">{logo}<b dir="auto">{store.brand_name}</b></span>
+          {!preview && <LangSwitch />}
+        </div>
+        <nav className="rs-menu">
+          <button type="button" onClick={() => jump('shop')}>{t('storeShop')}</button>
+          {about && <button type="button" onClick={() => jump('about')}>{t('storeAbout')}</button>}
+          {socials.length > 0 && <button type="button" onClick={() => jump('contact')}>{t('storeContact')}</button>}
+        </nav>
+      </header>
+
+      {kind === 'classic' && (
+        <section className="rs-hero">
+          {cover && <img src={imgSrc(cover)} alt="" />}
+          <div className="rs-hero-tx"><h1 dir="auto">{T('headline', store.brand_name)}</h1><p dir="auto">{T('subtitle', t('storeCod'))}</p><button type="button" className="rs-btn light" onClick={() => jump('shop')}>{T('button', t('storeShopNow'))}</button></div>
+        </section>
+      )}
+      {kind === 'minimal' && (
+        <section className="rs-hero">
+          <small dir="auto">{T('subtitle', t('storeCod'))}</small><h1 dir="auto">{T('headline', store.brand_name)}</h1>
+          <button type="button" className="rs-btn" onClick={() => jump('shop')}>{T('button', t('storeShopNow'))}</button>
+          {cover && <span className="rs-band"><img src={imgSrc(cover)} alt="" /></span>}
+        </section>
+      )}
+      {kind === 'elegant' && (
+        <section className="rs-hero">
+          {cover && <span className="rs-band"><img src={imgSrc(cover)} alt="" /></span>}
+          <div className="rs-hero-tx"><small dir="auto">{T('subtitle', t('storeCod'))}</small><h1 dir="auto">{T('headline', store.brand_name)}</h1><button type="button" className="rs-btn" onClick={() => jump('shop')}>{T('button', t('storeShopNow'))}</button></div>
+        </section>
+      )}
+      {kind === 'bold' && hero && (
+        <section className="rs-hero">
+          <small dir="auto">{T('subtitle', t('storeFeaturedProduct'))}</small><h1 dir="auto">{T('headline', pname(hero, lang))}</h1>
+          <div className="rs-hero-cta">
+            <button type="button" className="rs-btn" onClick={() => pick(hero)} disabled={preview || hero.sold_out}>{hero.sold_out ? t('soldOut') : T('button', t('storeOrderNow'))}</button>
+            <b>{money(hero.price, lang)}</b>
+          </div>
+          <span className="rs-band"><img src={imgSrc(hero.image_url)} alt="" /></span>
+        </section>
+      )}
+      {kind === 'bold' && !hero && <section className="rs-hero"><h1 dir="auto">{T('headline', store.brand_name)}</h1></section>}
+
+      {(kind === 'classic' || kind === 'bold') && trust}
+
+      {featured.length > 0 && kind !== 'bold' && (
+        <section className="rs-sec"><h2>{T('featured_title', t('storeFeatured'))}</h2><div className="rs-grid">{featured.map(card)}</div></section>
+      )}
+      <section className="rs-sec" data-sec="shop">
+        <h2>{T('products_title', kind === 'bold' && hero ? t('storeMore') : t('storeAll'))}</h2>
+        {rest.length === 0 && !hero ? <p className="rs-empty">{t('storeEmpty')}</p> : <div className="rs-grid">{rest.map(card)}</div>}
+      </section>
+
+      {about && (
+        <section className="rs-about" data-sec="about"><h2>{T('about_title', kind === 'elegant' ? t('storeStory') : t('storeAboutUs'))}</h2><p dir="auto">{store.about}</p></section>
+      )}
+
+      <footer className="rs-foot" data-sec="contact">
+        <span className="rs-brand">{logo}<b dir="auto">{store.brand_name}</b></span>
+        {socials.length > 0 && (
+          <div className="rs-social">
+            {socials.map(([k, u]) => (preview ? <span key={k}>{label(k)}</span> : <a key={k} href={u} target="_blank" rel="noopener noreferrer">{label(k)}</a>))}
+          </div>
+        )}
+        <span>{T('footer_note', t('storeCod'))}</span>
+        <small>{t('poweredBy')}</small>
+      </footer>
+    </div>
+  );
+}
+
 export function StoreView({ store, preview, onPick }) {
   const { t, lang } = useApp();
   const st = api.styleOf(store);
+  if (st.ready) return <ReadyStore store={store} preview={preview} onPick={onPick} st={st} />;
   const featured = st.show_featured ? store.items.filter((i) => i.featured) : [];
   const socials = st.show_social ? ['instagram', 'tiktok', 'facebook'].map((k) => [k, socialUrl(k, store[k])]).filter(([, u]) => u) : [];
   const label = (k) => (k === 'instagram' ? 'Instagram' : k === 'tiktok' ? 'TikTok' : 'Facebook');

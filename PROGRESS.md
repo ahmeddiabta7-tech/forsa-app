@@ -2,6 +2,26 @@
 
 > Pending change requests from Advisor mode: see `REQUESTS.md`.
 
+## Version 2.3 — Dec 2026 (ready website templates + editable words)
+- Website builder (My Business → My website): new **Ready templates** card on top with 4 ready store layouts —
+  **Classic** (photo banner + headline, 3 trust points), **Minimal** (black & white, centred), **Elegant** (cream,
+  serif, "Our story"), **Bold** (top bar, one featured product with "Order now", then the rest). Every product has an
+  **Order** button; tapping it opens the same order form as before (cash on delivery, same rules and limits).
+  Each layout has a top menu (Shop / About / Contact jump to the sections), banner, products, About and a footer.
+- The existing builder is unchanged: "Design my own instead" goes back to the 6 styles + all options. While a ready
+  template is chosen, colour, logo, cover photo, brand name, About text, social links, products, prices, item names/
+  photos and the Featured / About / Social switches still apply.
+- **Words on your website**: with a ready template the seller can change every text — main title, line next to it,
+  main button, top bar (Bold), section titles, the 3 points, About title, footer line. Empty = default wording
+  (shown as the placeholder). Seller text follows its own writing direction (English text on the Arabic page).
+- Fix (was already there before today): the hidden anti-spam box ("Website") on the store order form was visible;
+  if a customer typed in it (or the phone autofilled it) the order was refused. It is hidden again.
+- Database: `supabase/v1_24.sql` — new `websites.texts` (jsonb), `clean_website_texts` (known keys, plain text,
+  trimmed, length limits; not callable by users), `clean_website_style` also keeps `ready`, `save_website` saves
+  texts, `public_store` returns texts. Tested on a fresh local copy of the full schema (runs twice without errors).
+- Tested in demo mode: EN + AR, 390px + 360px — pick each template, save, open the public site, change texts,
+  place an order from every template; full app regression (all screens, order flow, admin, agency); texts 965 = 965.
+
 ## Version 2.2 — Dec 2026 (back to the v1.23 design, keeping 3 things)
 - On Ahmed's request the app is back to exactly how it was in v1.23 (Ivory Editorial: Inter font, original tab bar,
   Home, products, product page, My Business). The 2.0 / 2.1 redesigns are undone (fonts, floating/new tab bar, quick

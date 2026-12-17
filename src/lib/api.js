@@ -637,10 +637,22 @@ export const TEMPLATE_PRESETS = {
   playful: { font: 'rounded', bg: 'tint', buttons: 'pill', header: 'left', layout: 'grid2', cover: 'wide' },
   dark: { font: 'modern', bg: 'dark', buttons: 'rounded', header: 'center', layout: 'grid2', cover: 'overlay' },
 };
+// Ready-made store layouts (v2.3). Picked in the builder; kept in style.ready. Without it the site uses the template + style above.
+export const READY_TEMPLATES = ['classic', 'minimal', 'elegant', 'bold'];
+// The seller's own words on a ready template (same keys and limits as clean_website_texts in the database).
+export const TEXT_LIMITS = { headline: 80, subtitle: 160, button: 30, strip: 80, products_title: 40, featured_title: 40, about_title: 40, trust1: 40, trust2: 40, trust3: 40, footer_note: 120 };
+export function cleanTexts(x) {
+  const r = {};
+  Object.entries(TEXT_LIMITS).forEach(([k, n]) => {
+    if (x && typeof x[k] === 'string') { const v = x[k].replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n); if (v) r[k] = v; }
+  });
+  return r;
+}
 const SECTION_KEYS = ['show_about', 'show_social', 'show_featured'];
 export function cleanStyle(st) {
   const r = {};
   Object.entries(STYLE_OPTIONS).forEach(([k, vals]) => { if (st && vals.includes(st[k])) r[k] = st[k]; });
+  if (st && READY_TEMPLATES.includes(st.ready)) r.ready = st.ready;
   SECTION_KEYS.forEach((k) => { if (st && typeof st[k] === 'boolean') r[k] = st[k]; });
   return r;
 }
@@ -706,7 +718,7 @@ export function slugProblem(v) {
 
 export async function saveWebsite(businessId, f) {
   const payload = {
-    slug: cleanSlug(f.slug), template: f.template, style: cleanStyle(f.style), brand_name: String(f.brand_name || '').trim(), about: String(f.about || '').trim(), color: String(f.color || 'black').toLowerCase(),
+    slug: cleanSlug(f.slug), template: f.template, style: cleanStyle(f.style), texts: cleanTexts(f.texts), brand_name: String(f.brand_name || '').trim(), about: String(f.about || '').trim(), color: String(f.color || 'black').toLowerCase(),
     logo_url: f.logo_url || '', cover_url: f.cover_url || '', instagram: String(f.instagram || '').trim(), tiktok: String(f.tiktok || '').trim(),
     facebook: String(f.facebook || '').trim(), items: (f.items || []).map((i) => ({ product_id: i.product_id, price: Math.round(Number(i.price)), featured: !!i.featured,
       ...(String(i.name || '').trim() ? { name: String(i.name).trim().slice(0, 80) } : {}), ...(i.image_url ? { image_url: i.image_url } : {}) })),
@@ -779,7 +791,7 @@ export function storeView(w, products = live ? [] : demo.products, shipping = li
     return { id: p.id, name_en: i.name || p.name_en, name_ar: i.name || p.name_ar, description_en: p.description_en, description_ar: p.description_ar, image_url: i.image_url || p.image_url, category: p.category,
       price: Math.max(Number(i.price) || 0, p.min_price), featured: !!i.featured, sold_out: !!p.seller_made && (p.stock || 0) < 1 };
   }).filter(Boolean);
-  return { slug: w.slug, template: w.template, style: w.style || {}, brand_name: w.brand_name, about: w.about, color: w.color, logo_url: w.logo_url, cover_url: w.cover_url,
+  return { slug: w.slug, template: w.template, style: w.style || {}, texts: w.texts || {}, brand_name: w.brand_name, about: w.about, color: w.color, logo_url: w.logo_url, cover_url: w.cover_url,
     instagram: w.instagram, tiktok: w.tiktok, facebook: w.facebook, items,
     shipping: shipping.filter((r) => r.active !== false).map((r) => ({ governorate: r.governorate, fee: r.fee })) };
 }
