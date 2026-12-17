@@ -2,7 +2,21 @@
 
 > Pending change requests from Advisor mode: see `REQUESTS.md`.
 
-## Version 2.0 — Dec 2026 (new "Coach" look, no feature changes)
+## Version 2.1 — Dec 2026 (Money-app look + My Business dashboard, Ahmed's feedback on 2.0)
+- Font: **Manrope** (plain, like the "Money app" design) for English; IBM Plex Sans Arabic unchanged. Same colours.
+- Tab bar is back at the bottom edge (no floating bar): ivory bar, active tab in black with a short line under it.
+- Home: Money-app header (Forsa tile + "Hello, name" + business name); balance card now shows "+EGP x this week" and a
+  small profit line for the week; quick actions: **My Business** (main), Products, Earnings, Services ("+ New order"
+  removed from Home — it stays on Orders and on product pages). "Products to start with" removed.
+- **My Business** is now a business dashboard: logo + name, "Open page" (or "Add page link") and "Run an ad" buttons,
+  Sales and Net profit for the last 30 days (tap → analytics), products as a photo row (Remove kept), and a new
+  **My ads** section: each AI ad of this business with status and real results from Facebook — views, clicks,
+  messages, orders and money spent (tap → the ad's page). Everything below (own products, analytics, AI advisor,
+  website, tips) is unchanged. `myAdPlans()` now also reads `results` (the seller's own rows only, existing rules).
+- Tested in demo mode: English + Arabic, 390px + 360px: sign-up, log-in, every seller screen, placing an order,
+  all sheets, every admin tab, partner-agency view, public store page; no errors, no horizontal scroll; texts 939 = 939.
+
+## Version 2.0 — Dec 2026 (new "Coach" look, no feature changes) — fonts, tab bar and Home replaced in 2.1
 - New look chosen by Ahmed from 3 design directions. **Same Forsa colours** (ivory, black, green/amber/red); every
   feature, rule, screen and flow is unchanged.
 - Type: Space Grotesk for titles and numbers, DM Sans for text (IBM Plex Sans Arabic unchanged for Arabic).
