@@ -42,7 +42,7 @@ function BalanceCard({ plan, balance, week = 0, series = [] }) {
         <small>{profile.payout_method ? t('paidTo', { m: t(`pm_${profile.payout_method}`) }) : t('paidWeekly')}</small>
         {plan.lockedProfit > 0 && <small className="locked-line"><Icon name="lock" size={14} /> {t('lockedProfit')} {money(plan.lockedProfit, lang)}</small>}
         {week > 0 && <span className="chip-good">▲ {t('thisWeekPlus', { m: money(week, lang) })}</span>}
-        <Sparkline values={series} label={t('profitChart')} />
+        {series.some((v) => v > 0) && <Sparkline values={series} label={t('profitChart')} />}
       </button>
       <div className="tracker" role="img" aria-label={plan.unlocked ? t('openTitle') : `${plan.held}/${PLAN.goalOrders}`}>
         {Array.from({ length: PLAN.goalOrders }, (_, i) => <span key={i} className={plan.unlocked || i < plan.held ? 'on' : ''} />)}
