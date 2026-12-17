@@ -14,24 +14,8 @@ import * as api from '../lib/api.js';
 
 export { PlanRules } from '../core.jsx';
 
-// Small profit line for the balance card (this week, day by day).
-function Sparkline({ values, label }) {
-  const v = values.length > 1 ? values : [0, 0];
-  const max = Math.max(...v, 1); const min = Math.min(...v, 0);
-  const pts = v.map((y, i) => [(i / (v.length - 1)) * 300, 46 - ((y - min) / (max - min || 1)) * 40]);
-  const d = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
-  const [lx, ly] = pts[pts.length - 1];
-  return (
-    <svg className="spark" viewBox="0 0 300 54" preserveAspectRatio="none" role="img" aria-label={label}>
-      <path d={`${d} L300 54 L0 54Z`} fill="rgba(246,243,238,.12)" />
-      <path d={d} fill="none" stroke="#f6f3ee" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
-      <circle cx={lx} cy={ly} r="3.5" fill="#f6f3ee" />
-    </svg>
-  );
-}
-
 // ---------- Balance card with this month's tracker (Home) ----------
-function BalanceCard({ plan, balance, week = 0, series = [] }) {
+function BalanceCard({ plan, balance }) {
   const { t, lang, profile } = useApp();
   const [how, setHow] = useState(false);
   return (
@@ -41,8 +25,6 @@ function BalanceCard({ plan, balance, week = 0, series = [] }) {
         <b className="big">{money(balance, lang)}</b>
         <small>{profile.payout_method ? t('paidTo', { m: t(`pm_${profile.payout_method}`) }) : t('paidWeekly')}</small>
         {plan.lockedProfit > 0 && <small className="locked-line"><Icon name="lock" size={14} /> {t('lockedProfit')} {money(plan.lockedProfit, lang)}</small>}
-        {week > 0 && <span className="chip-good">▲ {t('thisWeekPlus', { m: money(week, lang) })}</span>}
-        {series.some((v) => v > 0) && <Sparkline values={series} label={t('profitChart')} />}
       </button>
       <div className="tracker" role="img" aria-label={plan.unlocked ? t('openTitle') : `${plan.held}/${PLAN.goalOrders}`}>
         {Array.from({ length: PLAN.goalOrders }, (_, i) => <span key={i} className={plan.unlocked || i < plan.held ? 'on' : ''} />)}
@@ -76,27 +58,18 @@ export function Home({ data }) {
   const stats = computeStats(inPeriod(data.orders, period), expensesIn(data.expenses, period));
   const series = profitSeries(data.orders, period, data.expenses || []).map((x) => x.value);
   const firstName = (profile.full_name || '').split(' ')[0];
-  const weekProfit = computeStats(inPeriod(data.orders, 'week'), expensesIn(data.expenses, 'week')).net;
-  const weekSeries = profitSeries(data.orders, 'week', data.expenses || []).map((x) => x.value);
   useEffect(() => { getAdvice({ orders: data.orders, plan, products: [], expenses: data.expenses }).then(setTips).catch(() => setTips([])); }, [data.orders, data.expenses]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="screen home">
       <div className="home-top">
         <div className="home-who">
           <span className="wm-tile" aria-hidden="true">Forsa</span>
-          <span style={{ minWidth: 0 }}><b>{t('hello')}{firstName ? `${lang === 'ar' ? '،' : ','} ${firstName}` : ''}</b><small>{(data.businesses || [])[0]?.name || t('welcomeBack')}</small></span>
+          <span style={{ minWidth: 0 }}><b>{t('hello')}{firstName ? `${lang === 'ar' ? '،' : ','} ${firstName}` : ''}</b>{(data.businesses || [])[0]?.name && <small>{data.businesses[0].name}</small>}</span>
         </div>
-        <div className="row"><LangSwitch /><AccountButton /></div>
+        <div className="row" style={{ alignItems: 'center', flexWrap: 'nowrap' }}><LangSwitch /><AccountButton /></div>
       </div>
-      <BalanceCard plan={plan} balance={sum.balance} week={weekProfit} series={weekSeries} />
-      <nav className="qa-row" aria-label={t('quickSteps')}>
-        {[['/business', 'store', 'myBusiness', true], ['/products', 'grid', 'products'], ['/earnings', 'wallet', 'earnings'], ['/services', 'megaphone', 'services']].map(([to, icon, label, main]) => (
-          <button type="button" key={to} className={`qa${main ? ' main' : ''}`} onClick={() => go(to)}>
-            <span className="c"><Icon name={icon} size={22} /></span>
-            <span className="lbl">{t(label)}</span>
-          </button>
-        ))}
-      </nav>
+      <h1 className="headline">{t('welcomeBack')}</h1>
+      <BalanceCard plan={plan} balance={sum.balance} />
       {!plan.unlocked && <div className="rules-note"><Icon name="lock" size={16} /><p>{t('planM1')} {t('planSkip')}</p></div>}
       {(data.businesses || []).length === 0 && (
         <button type="button" className="card link-card" onClick={() => go('/business')}>

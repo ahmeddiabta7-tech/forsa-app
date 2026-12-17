@@ -60,39 +60,36 @@ export function MyBusiness({ id, data, reload, notify, unread = {} }) {
           {businesses.length < 5 && <button type="button" className="chip" onClick={() => setForm({})}>+ {t('newBusiness')}</button>}
         </div>
       )}
-      <div className="bz-hero">
-        <BizLogo b={current} size={60} />
-        <div className="or-main">
-          <b>{current.name}</b>
-          <span className="muted small">{[current.category, current.city && (lang === 'ar' ? (GOVERNORATES.find((g) => g[0] === current.city)?.[1] || current.city) : current.city)].filter(Boolean).join(' · ')}</span>
+      <div className="card biz-card">
+        <div className="biz-head">
+          <BizLogo b={current} />
+          <div className="or-main">
+            <h2 className="biz-name">{current.name}</h2>
+            <span className="muted small">{[current.category, current.city && (lang === 'ar' ? (GOVERNORATES.find((g) => g[0] === current.city)?.[1] || current.city) : current.city)].filter(Boolean).join(' · ')}</span>
+          </div>
+          <button type="button" className="icon-btn" onClick={() => setForm(current)} aria-label={t('editBusiness')}><Icon name="edit" size={18} /></button>
         </div>
-        <button type="button" className="icon-btn" onClick={() => setForm(current)} aria-label={t('editBusiness')}><Icon name="edit" size={18} /></button>
-      </div>
-      {current.description && <p className="small">{current.description}</p>}
-      <div className="bz-actions">
-        {page ? <a className="btn btn-primary" href={page} target="_blank" rel="noopener noreferrer"><Icon name="globe" size={18} />{t('visitPage')}</a>
-          : <button type="button" className="btn btn-primary" onClick={() => setForm(current)}><Icon name="link" size={18} />{t('addPageLink')}</button>}
-        <button type="button" className="btn btn-ghost" onClick={() => go('/ads/new')}><Icon name="megaphone" size={18} />{t('runAd')}</button>
+        {current.description && <p className="small">{current.description}</p>}
+        {page && <a className="biz-link" href={page} target="_blank" rel="noopener noreferrer"><Icon name="globe" size={16} />{t('visitPage')}</a>}
       </div>
       <BizKpis data={data} businessId={current.id} />
 
-      <div className="section-head"><h2>{t('myProducts')}{mine.length > 0 && <span className="count">{num(mine.length, lang)}</span>}</h2><button type="button" className="link-btn" onClick={() => go('/products')}>+ {t('addProducts')}</button></div>
+      <div className="section-head"><h2>{t('myProducts')}</h2><button type="button" className="link-btn" onClick={() => go('/products')}>+ {t('addProducts')}</button></div>
       {!products ? <Spinner /> : mine.length === 0 ? (
         <div className="card empty"><p>{t('noBizProducts')}</p><Button onClick={() => go('/products')}>{t('addProducts')}</Button></div>
       ) : (
-        <div className="bz-strip">
+        <div className="list">
           {mine.map((p) => (
-            <div key={p.id} className="bz-prod">
-              <button type="button" className="im" onClick={() => go(`/product/${p.id}`)} aria-label={pname(p, lang)}><img src={imgSrc(p.image_url)} alt="" loading="lazy" /></button>
-              <b>{pname(p, lang)}</b>
-              <span className="earn">+{money((p.suggested_price - p.wholesale_price) - feeFor(p, p.suggested_price - p.wholesale_price), lang)}</span>
-              <button type="button" className="link-btn" onClick={() => remove(p)}>{t('removeProduct')}</button>
+            <div key={p.id} className="order-row static">
+              <img src={imgSrc(p.image_url)} alt="" />
+              <button type="button" className="or-main link-reset" onClick={() => go(`/product/${p.id}`)}>
+                <b>{pname(p, lang)}</b><span className="earn small">+{money((p.suggested_price - p.wholesale_price) - feeFor(p, p.suggested_price - p.wholesale_price), lang)}</span>
+              </button>
+              <button type="button" className="btn btn-ghost small" onClick={() => remove(p)}>{t('removeProduct')}</button>
             </div>
           ))}
         </div>
       )}
-
-      <BizAds businessId={current.id} />
 
       {current.product_owner && <OwnProducts key={`own-${current.id}`} business={current} notify={notify} onChanged={reload} />}
 
@@ -107,14 +104,15 @@ export function MyBusiness({ id, data, reload, notify, unread = {} }) {
   );
 }
 
-// Last 30 days for this business: sales and net profit, with a small day-by-day chart.
+// Last 30 days for this business: sales and net profit (tap → analytics).
 function BizKpis({ data, businessId }) {
   const { t, lang } = useApp();
   const orders = (data.orders || []).filter((o) => o.business_id === businessId);
   const exp = (data.expenses || []).filter((x) => !x.business_id || x.business_id === businessId);
-  const st = computeStats(inPeriod(orders, 'month'), expensesIn(exp, 'month'));
+  const recent = inPeriod(orders, 'month');
+  const st = computeStats(recent, expensesIn(exp, 'month'));
   const series = profitSeries(orders, 'month', exp).map((x) => x.value);
-  const sales = inPeriod(orders, 'month').filter((o) => o.status === 'delivered').reduce((s, o) => s + o.unit_price * (Number(o.quantity) || 1), 0);
+  const sales = recent.filter((o) => o.status === 'delivered').reduce((s, o) => s + o.unit_price * (Number(o.quantity) || 1), 0);
   return (
     <div className="stats two">
       <button type="button" className="stat" onClick={() => go('/analytics')}>
@@ -122,46 +120,10 @@ function BizKpis({ data, businessId }) {
         <span className="note">{t('deliveredReturned', { d: num(st.delivered, lang), r: num(st.returned, lang) })}</span>
       </button>
       <button type="button" className="stat" onClick={() => go('/analytics')}>
-        <span>{t('profit30')}</span><b className={st.net > 0 ? 'good' : ''}>{money(st.net, lang)}</b>
+        <span>{t('profit30')}</span><b style={st.net > 0 ? { color: 'var(--good)' } : undefined}>{money(st.net, lang)}</b>
         <MiniBars values={series.slice(-10)} label={t('profitChart')} />
       </button>
     </div>
-  );
-}
-
-// This business's ads (AI media buyer): status and real results — views, clicks, messages/orders, money spent.
-function BizAds({ businessId }) {
-  const { t, lang } = useApp();
-  const { data } = useLoad(() => api.myAdPlans(), []);
-  const ads = (data || []).filter((p) => p.business_id === businessId);
-  const pill = { draft: 'pill-pending', approved: 'pill-delivered', running: 'pill-confirmed', done: 'pill-delivered', stopped: 'pill-cancelled' };
-  return (
-    <section className="stack" aria-label={t('myAds')}>
-      <div className="section-head"><h2>{t('myAds')}{ads.length > 0 && <span className="count">{num(ads.length, lang)}</span>}</h2>{ads.length > 0 && <button type="button" className="link-btn" onClick={() => go('/ads/new')}>+ {t('runAd')}</button>}</div>
-      {!data ? <Spinner /> : ads.length === 0 ? (
-        <div className="card empty"><p>{t('noAdsYet')}</p><Button onClick={() => go('/ads/new')}><Icon name="sparkle" size={18} /> {t('aiAdsNew')}</Button></div>
-      ) : ads.slice(0, 5).map((p) => {
-        const r = p.results || {};
-        const has = ['running', 'done', 'stopped'].includes(p.status) && (r.impressions || r.spend);
-        return (
-          <button type="button" key={p.id} className="ad-row" onClick={() => go(`/ads/${p.id}`)}>
-            <span className="top">
-              {p.plan?.image_url ? <img src={imgSrc(p.plan.image_url)} alt="" /> : <span className="ph0" />}
-              <span className="or-main"><b>{p.plan?.product_name || t('aiAds')}</b><span className="muted small">{has ? t('adSpent') + ' ' + money(r.spend || 0, lang) : t('notRunningYet')}</span></span>
-              <span className={`pill ${pill[p.status] || 'pill-pending'}`}>{t(`adSt_${p.status}`)}</span>
-            </span>
-            {has && (
-              <span className="ad-nums">
-                <span><b>{num(r.impressions || 0, lang)}</b><span>{t('adViews')}</span></span>
-                <span><b>{num(r.clicks || 0, lang)}</b><span>{t('adClicks')}</span></span>
-                <span><b>{num(r.messages || 0, lang)}</b><span>{t('adMsgs')}</span></span>
-                <span><b>{num(r.orders || 0, lang)}</b><span>{t('adOrders')}</span></span>
-              </span>
-            )}
-          </button>
-        );
-      })}
-    </section>
   );
 }
 

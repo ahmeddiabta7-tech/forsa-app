@@ -975,7 +975,7 @@ export async function adQuota() {
 }
 
 export async function myAdPlans() {
-  if (live) return db.select('ad_plans', `select=id,business_id,product_id,status,plan,answers,revisions,feedback,results,created_at,updated_at&owner_id=eq.${getSession()?.user?.id}&order=created_at.desc&limit=100`);
+  if (live) return db.select('ad_plans', `select=id,business_id,product_id,status,plan,answers,revisions,feedback,created_at,updated_at&owner_id=eq.${getSession()?.user?.id}&order=created_at.desc&limit=100`);
   return demo.ad_plans.filter((p) => p.owner_id === meId()).sort((a, b) => b.created_at.localeCompare(a.created_at)).map((p) => ({ ...p }));
 }
 

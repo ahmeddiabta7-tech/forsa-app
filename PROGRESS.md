@@ -2,6 +2,16 @@
 
 > Pending change requests from Advisor mode: see `REQUESTS.md`.
 
+## Version 2.2 — Dec 2026 (back to the v1.23 design, keeping 3 things)
+- On Ahmed's request the app is back to exactly how it was in v1.23 (Ivory Editorial: Inter font, original tab bar,
+  Home, products, product page, My Business). The 2.0 / 2.1 redesigns are undone (fonts, floating/new tab bar, quick
+  actions, product strip, profit line, photo cards, My Business dashboard and ads section).
+- Kept from today: (1) Home top-left: the black "Forsa" tile + "Hello, name" (+ business name); the "Ready for your next
+  sale?" title stays as before. (2) My Business: two boxes under the business card — Sales and Net profit for the last
+  30 days (tap → analytics). (3) The community Dashboard tab (unchanged from v1.22).
+- Audit: full demo test in English + Arabic at 390px + 360px (sign-up, log-in, every seller screen, placing an order,
+  all sheets, every admin tab, partner-agency view, public store); no errors, no horizontal scroll; texts 927 = 927.
+
 ## Version 2.1 — Dec 2026 (Money-app look + My Business dashboard, Ahmed's feedback on 2.0)
 - Font: **Manrope** (plain, like the "Money app" design) for English; IBM Plex Sans Arabic unchanged. Same colours.
 - Tab bar is back at the bottom edge (no floating bar): ivory bar, active tab in black with a short line under it.
