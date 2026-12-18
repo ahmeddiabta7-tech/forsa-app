@@ -1,4 +1,6 @@
 // All data access for the app. Uses Supabase when configured, otherwise a local demo store.
+import { stageOf } from './mentor-core.js';
+import { demoStudy, demoPlan } from './mentor-demo.js';
 import { isConfigured, db, storage, auth, getSession, invokeFunction } from './supa.js';
 import { DEMO_PRODUCTS, DEMO_MANUFACTURERS } from './demo.js';
 import { PLAN, SUPABASE_URL, META_APP_ID } from '../config.js';
@@ -23,7 +25,7 @@ function demoLoad() {
   delete d.ideas; // the Ideas feature was removed (v1.23)
   if (!d.service_requests) d.service_requests = [];
   if (!d.expenses) d.expenses = [];
-  ['businesses', 'business_products', 'messages', 'chat_reads', 'custom_requests', 'custom_request_costs', 'ai_messages', 'ai_usage', 'websites', 'store_connections', 'external_orders', 'ad_plans', 'ad_lessons', 'brand_memory', 'meta_connections', 'meta_links'].forEach((k) => { if (!d[k]) d[k] = []; });
+  ['businesses', 'business_products', 'messages', 'chat_reads', 'custom_requests', 'custom_request_costs', 'ai_messages', 'ai_usage', 'websites', 'store_connections', 'external_orders', 'ad_plans', 'ad_lessons', 'brand_memory', 'meta_connections', 'meta_links', 'mentor_profiles', 'mentor_tasks', 'product_studies', 'mentor_lessons', 'mentor_trainings'].forEach((k) => { if (!d[k]) d[k] = []; });
   d.orders.forEach((o) => { if (o.status === 'on_hold') o.status = 'pending'; }); // old demo data
   if (!d.settings) d.settings = { website_min_orders: 20 };
   if (!d.shipping_rates) d.shipping_rates = GOVERNORATES.map(([g]) => ({ governorate: g, fee: 70, active: true }));
@@ -587,12 +589,12 @@ export async function advisorQuota() {
 // Messages for one business; with no business ("All") the whole history. Newest 100, shown oldest first.
 export async function advisorMessages(businessId) {
   const biz = businessId ? `&business_id=eq.${businessId}` : '';
-  if (live) return (await db.select('ai_messages', `select=id,role,body,business_id,created_at&user_id=eq.${getSession()?.user?.id}${biz}&order=created_at.desc&limit=100`)).reverse();
+  if (live) return (await db.select('ai_messages', `select=id,role,body,business_id,created_at,rating&user_id=eq.${getSession()?.user?.id}${biz}&order=created_at.desc&limit=100`)).reverse();
   return demo.ai_messages.filter((m) => m.user_id === meId() && (!businessId || m.business_id === businessId)).sort((a, b) => a.created_at.localeCompare(b.created_at)).slice(-100);
 }
 
 export async function askAdvisor({ businessId = null, question = '', lang = 'en' }) {
-  if (live) return invokeFunction('advisor', { business_id: businessId, question: question.trim().slice(0, 500), lang });
+  if (live) return invokeFunction('advisor', { business_id: businessId, question: question.trim().slice(0, 500), lang }, 95000);
   await new Promise((r) => setTimeout(r, 500));
   let fail = false; try { fail = localStorage.getItem('forsa-ai-fail') === '1'; } catch { /* ignore */ }
   if (fail) { const e = new Error('ai_unavailable'); e.code = 'ai_unavailable'; throw e; }
@@ -614,6 +616,102 @@ export async function askAdvisor({ businessId = null, question = '', lang = 'en'
   if (u) u.used += 1; else demo.ai_usage.push({ user_id: meId(), day: aiToday(), used: 1 });
   demoSave();
   return { answer, remaining: left === AI_UNLIMITED ? left : left - 1, messages: rows };
+}
+
+
+export async function rateAnswer(id, rating, note = '') {
+  if (live) return db.rpc('rate_ai_message', { p_id: id, p_rating: rating, p_note: note });
+  const m = demo.ai_messages.find((x) => x.id === id && x.user_id === meId()); if (m) { m.rating = rating; m.rating_note = note; demoSave(); }
+  return null;
+}
+
+// ---------- Forsa AI mentor (study, weekly plan, steps, what it knows) ----------
+export const MENTOR_DAILY_LIMIT = 8;
+const myId = () => (live ? getSession()?.user?.id : meId());
+export async function mentorQuota() {
+  if (live) return Number(await db.rpc('mentor_quota_left'));
+  if (meProfile()?.role === 'admin') return AI_UNLIMITED;
+  return Math.max(0, MENTOR_DAILY_LIMIT - (demo.ai_usage.find((x) => x.user_id === meId() && x.day === aiToday())?.mentor || 0));
+}
+async function demoMentorTry() {
+  await new Promise((r) => setTimeout(r, 400));
+  let down = false; try { down = localStorage.getItem('forsa-ai-fail') === '1'; } catch { /* ignore */ }
+  if (down) { const e = new Error('ai_unavailable'); e.code = 'ai_unavailable'; throw e; }
+  if ((await mentorQuota()) <= 0) { const e = new Error('limit'); e.code = 'limit'; throw e; }
+  let u = demo.ai_usage.find((x) => x.user_id === meId() && x.day === aiToday());
+  if (!u) { u = { user_id: meId(), day: aiToday(), used: 0 }; demo.ai_usage.push(u); }
+  u.mentor = (u.mentor || 0) + 1;
+}
+// Everything the mentor screen shows for one business.
+export async function mentorData(businessId) {
+  if (live) {
+    const me = `owner_id=eq.${myId()}&business_id=eq.${encodeURIComponent(businessId)}`;
+    const [known, tasks, studies, left] = await Promise.all([
+      db.select('mentor_profiles', `select=*&${me}`), db.select('mentor_tasks', `select=*&${me}&status=neq.replaced&order=created_at.desc&limit=40`),
+      db.select('product_studies', `select=*&${me}&order=updated_at.desc`), mentorQuota().catch(() => null)]);
+    return { known: known[0] || null, tasks, studies, left };
+  }
+  const mine = (k) => demo[k].filter((x) => x.owner_id === meId() && x.business_id === businessId).map((x) => ({ ...x }));
+  return { known: mine('mentor_profiles')[0] || null, tasks: mine('mentor_tasks').filter((x) => x.status !== 'replaced').sort(byNewest), studies: mine('product_studies'), left: await mentorQuota() };
+}
+export async function saveMentorProfile(businessId, patch) {
+  if (live) return db.upsert('mentor_profiles', { business_id: businessId, owner_id: myId(), ...patch, updated_at: now() }, 'business_id');
+  let r = demo.mentor_profiles.find((x) => x.business_id === businessId);
+  if (!r) { r = { business_id: businessId, owner_id: meId(), answers: {}, memory: [], plan: {} }; demo.mentor_profiles.push(r); }
+  Object.assign(r, patch); demoSave(); return null;
+}
+export async function setMentorTask(id, status, reason = null) {
+  const patch = { status, skip_reason: status === 'skipped' ? reason : null };
+  if (live) return db.update('mentor_tasks', `id=eq.${encodeURIComponent(id)}`, patch);
+  const k = demo.mentor_tasks.find((x) => x.id === id && x.owner_id === meId());
+  Object.assign(k, patch, { closed_at: status === 'open' ? null : now() }); demoSave(); return { ...k };
+}
+export async function studyProduct({ businessId, productId, lang }) {
+  if (live) return invokeFunction('advisor', { action: 'study', business_id: businessId, product_id: productId, lang }, 140000);
+  await demoMentorTry();
+  const p = demo.products.find((x) => x.id === productId);
+  demo.product_studies = demo.product_studies.filter((x) => !(x.business_id === businessId && x.product_id === productId && x.lang === lang));
+  const study = { id: uid(), owner_id: meId(), business_id: businessId, product_id: productId, lang, study: demoStudy(p, lang), researched: true, sources: [{ title: 'example.com', url: 'https://example.com' }, { search: `${p.name_en} Egypt price` }], updated_at: now() };
+  demo.product_studies.push(study); demoSave();
+  return { study, remaining: await mentorQuota() };
+}
+export async function makeMentorPlan({ businessId, lang }) {
+  if (live) return invokeFunction('advisor', { action: 'plan', business_id: businessId, lang }, 110000);
+  await demoMentorTry();
+  const ids = demo.business_products.filter((x) => x.business_id === businessId).map((x) => x.product_id);
+  const products = demo.products.filter((x) => ids.includes(x.id));
+  const orders = demo.orders.filter((o) => o.business_id === businessId);
+  const { tasks, ...made } = demoPlan({ products, stage: stageOf({ orders, products: products.length }), lang });
+  demo.mentor_tasks.forEach((k) => { if (k.business_id === businessId && k.status === 'open') k.status = 'replaced'; });
+  const rows = tasks.map((k) => ({ ...k, id: uid(), owner_id: meId(), business_id: businessId, status: 'open', skip_reason: null, created_at: now(), closed_at: null }));
+  demo.mentor_tasks.push(...rows);
+  const plan = { ...made, lang, made_at: now() };
+  await saveMentorProfile(businessId, { plan });
+  return { plan, tasks: rows, remaining: await mentorQuota() };
+}
+// Admin: what the AI learned from all sellers, its lessons, and training now.
+export async function mentorTraining() {
+  if (live) {
+    const [data, diary] = await Promise.all([db.rpc('mentor_training_data', {}), db.select('mentor_trainings', 'select=*&order=created_at.desc&limit=14')]);
+    return { ...data, diary };
+  }
+  return { experience: [], totals: { sellers: demo.profiles.length, sellers_with_sales: 0, answers_30d: demo.ai_messages.filter((m) => m.role === 'assistant').length, liked_30d: demo.ai_messages.filter((m) => m.rating === 1).length,
+    disliked_30d: demo.ai_messages.filter((m) => m.rating === -1).length, steps_done: demo.mentor_tasks.filter((k) => k.status === 'done').length, steps_skipped: demo.mentor_tasks.filter((k) => k.status === 'skipped').length, products_studied: demo.product_studies.length },
+  insights: [], new_insights: 0, disliked: demo.ai_messages.filter((m) => m.rating === -1).map((m) => ({ question: '', answer: m.body, note: m.rating_note })), lessons: demo.mentor_lessons, diary: demo.mentor_trainings };
+}
+export async function trainMentor() {
+  if (live) return invokeFunction('advisor', { action: 'train' }, 140000);
+  const r = { added: 0, updated: 0, dropped: 0, summary: 'Demo mode: training runs only on the live app.', gaps: [] };
+  demo.mentor_trainings.unshift({ id: uid(), source: 'team', report: r, created_at: now() }); demoSave(); return r;
+}
+export async function saveMentorLesson({ id, ...f }) {
+  const row = {};
+  if (f.lesson != null) { row.lesson = String(f.lesson).trim().slice(0, 500); if (row.lesson.length < 10) fail('Write the lesson (at least 10 letters)'); }
+  ['category', 'stage', 'status'].forEach((k) => { if (f[k]) row[k] = f[k]; });
+  if (live) return id ? db.update('mentor_lessons', `id=eq.${id}`, { ...row, updated_at: now() }) : db.insert('mentor_lessons', { source: 'team', status: 'proven', ...row });
+  if (id) Object.assign(demo.mentor_lessons.find((x) => x.id === id), row);
+  else demo.mentor_lessons.push({ id: uid(), source: 'team', status: 'proven', sellers: 0, samples: 0, category: 'All', stage: 'all', ...row, created_at: now() });
+  demoSave(); return null;
 }
 
 

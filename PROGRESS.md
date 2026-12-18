@@ -2,6 +2,30 @@
 
 > Pending change requests from Advisor mode: see `REQUESTS.md`.
 
+## Version 2.5 — Dec 2026 (the AI advisor becomes a personal mentor that teaches itself)
+- **My mentor** (My Business → black card, `#/mentor/<business>`): the seller's stage (6 stages from choosing a product to a
+  real brand), what the mentor noticed in the numbers and price decisions, up to 3 steps a week (Done / Skip + why), past
+  decisions and the orders that came after them, and what it knows about the seller (5 quick questions, goal, memory he can delete).
+- **Product study** (`#/mentor/<business>/<product>`): for ANY product the seller added: verdict, buyer, price against live
+  Egyptian prices (Google Search, with sources), best places to sell, ready messages, objections, first steps, risks, growth.
+  Nothing is written for the demo catalogue. Products Forsa ships never get bazaars, shops or Amazon/Noon/Jumia (they need stock).
+- **Chat** now knows the product studies, steps, goal, memory, seasons, lessons and shared experience. 👍 / 👎 + note on every answer.
+- **Self-learning**: (1) `mentor_experience()` counts the real results of all sellers (steps that brought orders, prices,
+  returns, governorates…), only rows with 3+ sellers; (2) experiences sellers tell in chat are saved without names
+  (`mentor_insights`); (3) every night the AI writes / improves lessons (`mentor_lessons`) and uses them with everyone.
+  Proof is counted by the database, not by the AI: 5+ sellers and 15+ results = in use; less = "testing" (a careful hint).
+  Lessons sellers dislike (3+ people) or nobody confirms in 90 days switch off. Team lessons are never overwritten.
+- **Admin → AI mentor**: results, training diary, "Train now", lessons (approve / edit / off), 👎 answers, "Copy weekly report".
+- **Weekly training with Claude**: read the report → research the gaps and 👎 answers → edit
+  `supabase/functions/advisor/playbook.md` and `src/lib/mentor-core.js` (seasons) → `node supabase/functions/advisor/make.mjs`
+  → `node tests/mentor.test.mjs` → deploy the `advisor` function; quick lessons go straight into Admin → AI mentor.
+- Limits: 5 chat answers a day (unchanged) + 8 studies/plans a day (`mentor_daily_limit()`). Free Gemini models: chat
+  flash-lite, study/plan/training flash, live research `gemini-2.5-flash-lite` (the only free one with Google Search).
+- Database: `supabase/v1_26.sql`, then (after deploying the function) `supabase/mentor_training.sql` once for the nightly job.
+- Privacy page updated. Fix: the loading screen showed "asroF" in Arabic.
+- Tested: 13 rule/function tests (`tests/mentor.test.mjs`), database permissions and learning on a local copy of the full
+  schema (twice), demo mode EN + AR at 390px + 360px (mentor, study, chat, admin, all main screens).
+
 ## Version 2.4 — Dec 2026 (delete my website)
 - Website builder: new **Delete my website** section at the bottom. A sheet explains what happens and asks to confirm
   ("Yes, delete my website" / "No, keep it"). Deleting: the website goes offline right away, its link name is freed

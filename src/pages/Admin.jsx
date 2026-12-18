@@ -4,7 +4,7 @@ import { Button, Field, Header, Spinner, ErrorBox, useLoad, Sheet, money, date, 
 import { CATEGORIES, GOVERNORATES } from '../lib/i18n.js';
 import * as api from '../lib/api.js';
 
-const TABS = ['Orders', 'Products', 'Shipping', 'Websites', 'Manufacturing', 'Sellers', 'AI ads', 'Services', 'Partners'];
+const TABS = ['Orders', 'Products', 'Shipping', 'Websites', 'Manufacturing', 'Sellers', 'AI mentor', 'AI ads', 'Services', 'Partners'];
 const STATUSES = ['pending', 'confirmed', 'shipped', 'delivered', 'returned', 'cancelled'];
 const PAY_METHODS = { instapay: 'InstaPay', vodafone_cash: 'Vodafone Cash', bank: 'Bank account' };
 
@@ -21,6 +21,7 @@ export function Admin({ notify }) {
       {tab === 'Shipping' && <AdminShipping notify={notify} />}
       {tab === 'Websites' && <><AdminWebsites notify={notify} /><AdminConnections notify={notify} /></>}
       {tab === 'Sellers' && <AdminSellers notify={notify} />}
+      {tab === 'AI mentor' && <AdminMentor notify={notify} />}
       {tab === 'AI ads' && <><AdminAdPlans /><AdminFacebook notify={notify} /><AdminAdLessons notify={notify} /></>}
       {tab === 'Services' && <AdminServices notify={notify} />}
       {tab === 'Partners' && <AdminPartners notify={notify} />}
@@ -872,6 +873,83 @@ function AdminFacebook({ notify }) {
           ))}
         </div>
       )}
+    </>
+  );
+}
+
+// ---------- AI mentor: what it learned, its lessons, and training ----------
+const LESSON_STAGES = [['all', 'Every stage'], ['setup', 'Choosing a product'], ['first_order', 'First order'], ['first_delivery', 'First delivery'], ['three_pieces', '3 pieces'], ['grow', 'Growing'], ['scale', 'Building a brand']];
+const LESSON_SOURCE = { team: 'Forsa team', results: 'From real results', sellers: 'From sellers\' experience', answers: 'From rated answers' };
+const factText = (f) => {
+  const ret = f.returned_pct != null ? ` · ${f.returned_pct}% returned` : '';
+  if (f.step && f.reason) return `Skipped "${f.step}": ${f.reason}`;
+  if (f.step) return `Step "${f.step}" ${f.seller_decision}: ${f.got_order_pct}% got an order in 7 days`;
+  if (f.median_days != null) return `First order after ${f.median_days} days (middle seller)`;
+  return `${f.price || f.choice || f.governorate || f.source || ''}${ret}`;
+};
+function AdminMentor({ notify }) {
+  const { loading, error, data, reload } = useLoad(() => api.mentorTraining(), []);
+  const [busy, setBusy] = useState(false);
+  const [f, setF] = useState({ category: 'All', stage: 'all', lesson: '' });
+  const [edit, setEdit] = useState(null);
+  if (loading && !data) return <Spinner />;
+  if (error) return <ErrorBox error={error} onRetry={reload} />;
+  const x = data.totals; const last = data.diary?.[0];
+  async function train() {
+    setBusy(true);
+    try { const r = await api.trainMentor(); notify(`Training done: ${r.added} new, ${r.updated} improved, ${r.dropped} switched off`); reload(); }
+    catch (e) { notify(e.code === 'ai_unavailable' ? 'The AI is busy. Try again in a few minutes.' : e.message); } finally { setBusy(false); }
+  }
+  async function report() {
+    const text = `Forsa AI mentor: weekly training report\n${JSON.stringify({ date: new Date().toISOString().slice(0, 10), totals: x, experience: data.experience, insights: data.insights.map(({ id, ...i }) => i), disliked: data.disliked, lessons: data.lessons.map((l) => ({ lesson: l.lesson, category: l.category, stage: l.stage, source: l.source, status: l.status, sellers: l.sellers, up: l.up, down: l.down, steps: l.steps, steps_won: l.steps_won })), last_trainings: (data.diary || []).slice(0, 7) }, null, 1)}`;
+    try { await navigator.clipboard.writeText(text); notify('Report copied. Paste it to Claude and say "train the mentor".'); } catch { notify('Could not copy on this device'); }
+  }
+  async function add(e) {
+    e.preventDefault(); setBusy(true);
+    try { await api.saveMentorLesson(edit ? { id: edit, ...f } : f); setF({ category: 'All', stage: 'all', lesson: '' }); setEdit(null); notify('Lesson saved. The mentor uses it from the next answer.'); reload(); } catch (er) { notify(er.message); } finally { setBusy(false); }
+  }
+  async function set(l, status) { try { await api.saveMentorLesson({ id: l.id, status }); reload(); } catch (er) { notify(er.message); } }
+  const cats = [...new Set(['All', ...CATEGORIES.map(([v]) => v), ...data.lessons.map((l) => l.category), ...data.experience.map((e) => e.category)])];
+  return (
+    <>
+      <div className="section-head"><h2>AI mentor</h2></div>
+      <div className="stats two">
+        <div className="stat static"><span>Sellers with a sale</span><b>{x.sellers_with_sales} / {x.sellers}</b><span className="note">{x.products_studied} products studied</span></div>
+        <div className="stat static"><span>Answers in 30 days</span><b>{x.answers_30d}</b><span className="note">👍 {x.liked_30d} · 👎 {x.disliked_30d}</span></div>
+        <div className="stat static"><span>Steps done</span><b>{x.steps_done}</b><span className="note">{x.steps_skipped} skipped</span></div>
+        <div className="stat static"><span>Lessons in use</span><b>{data.lessons.filter((l) => l.status !== 'off').length}</b><span className="note">{data.new_insights} new experiences waiting</span></div>
+      </div>
+      <div className="card">
+        <h3>Training</h3>
+        <p className="small">The mentor trains itself every night from all sellers' results, experiences and 👎 answers.</p>
+        {last ? <p className="small"><b>{date(last.created_at, 'en')}:</b> {last.report.summary} <span className="muted">({last.report.added} new, {last.report.updated} improved, {last.report.dropped} switched off)</span></p> : <p className="small muted">No training yet.</p>}
+        {last?.report.gaps?.length > 0 && <><b className="small">To research this week</b><ul className="mt-steps">{last.report.gaps.map((g) => <li key={g}>{g}</li>)}</ul></>}
+        <div className="row"><Button small disabled={busy} onClick={train}>{busy ? 'Working…' : 'Train now'}</Button><Button small variant="ghost" onClick={report}>Copy weekly report</Button></div>
+      </div>
+      <form className="card stack" onSubmit={add}>
+        <h3>{edit ? 'Edit lesson' : 'Teach it something'}</h3>
+        <Field id="ml-text" label="Lesson"><textarea id="ml-text" rows="3" maxLength={500} value={f.lesson} onChange={(e) => setF({ ...f, lesson: e.target.value })} placeholder="When…, do…, because…" /></Field>
+        <Field id="ml-cat" label="For which products"><select id="ml-cat" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>{cats.map((c) => <option key={c} value={c}>{c === 'All' ? 'All products' : c}</option>)}</select></Field>
+        <Field id="ml-stage" label="For which stage"><select id="ml-stage" value={f.stage} onChange={(e) => setF({ ...f, stage: e.target.value })}>{LESSON_STAGES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
+        <div className="row"><button type="submit" className="btn btn-primary small" disabled={busy}>Save lesson</button>{edit && <Button small variant="ghost" onClick={() => { setEdit(null); setF({ category: 'All', stage: 'all', lesson: '' }); }}>Cancel</Button>}</div>
+      </form>
+      <div className="section-head"><h2>Lessons ({data.lessons.length})</h2></div>
+      <p className="small muted">"Testing" lessons are used only as a careful hint until at least 5 sellers confirm them.</p>
+      <div className="list">
+        {data.lessons.map((l) => (
+          <div key={l.id} className="card admin-web">
+            <div className="row-between"><b>{l.category} · {LESSON_STAGES.find(([v]) => v === l.stage)?.[1]}</b><span className={`pill ${l.status === 'proven' ? 'pill-delivered' : l.status === 'trial' ? 'pill-pending' : 'pill-cancelled'}`}>{l.status === 'proven' ? 'In use' : l.status === 'trial' ? 'Testing' : 'Off'}</span></div>
+            <p className="small">{l.lesson}</p>
+            <p className="small muted">{LESSON_SOURCE[l.source]}{l.sellers ? ` · ${l.sellers} sellers` : ''}{l.up || l.down ? ` · 👍 ${l.up} 👎 ${l.down}` : ''}{l.steps ? ` · ${l.steps_won} of ${l.steps} steps got an order` : ''}{l.off_reason ? ` · ${l.off_reason}` : ''}</p>
+            <div className="row">{l.status === 'trial' && <button type="button" className="link-btn" onClick={() => set(l, 'proven')}>Approve</button>}<button type="button" className="link-btn" onClick={() => set(l, l.status === 'off' ? 'trial' : 'off')}>{l.status === 'off' ? 'Turn on' : 'Turn off'}</button><button type="button" className="link-btn" onClick={() => { setEdit(l.id); setF({ category: l.category, stage: l.stage, lesson: l.lesson }); document.getElementById('ml-text')?.focus(); }}>Edit</button></div>
+          </div>
+        ))}
+      </div>
+      <div className="section-head"><h2>What sellers' results show</h2></div>
+      {data.experience.length === 0 ? <div className="card empty"><p>Nothing yet. A result appears when at least 3 sellers have it, so no seller's numbers are shown alone.</p></div> : (
+        <div className="card mt-history">{data.experience.slice(0, 40).map((e) => <div key={e.key} className="row-between small"><span><b>{e.category}</b> · {factText(e)}</span><span className="muted">{e.sellers} sellers · {e.samples}</span></div>)}</div>
+      )}
+      {data.disliked.length > 0 && <><div className="section-head"><h2>👎 answers to improve</h2></div><div className="list">{data.disliked.map((q, i) => <div key={i} className="card admin-web"><b className="small" dir="auto">{q.question || 'General advice'}</b><p className="small" dir="auto">{q.answer.slice(0, 300)}</p>{q.note && <p className="small muted" dir="auto">“{q.note}”</p>}</div>)}</div></>}
     </>
   );
 }

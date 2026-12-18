@@ -5,6 +5,7 @@ import { computeStats, inPeriod, expensesIn, profitSeries } from '../lib/advisor
 import { GOVERNORATES } from '../lib/i18n.js';
 import { Analytics } from './Grow.jsx';
 import { WebsiteCard } from './Website.jsx';
+import { MentorCard } from './Mentor.jsx';
 import { OwnProducts } from './OwnProducts.jsx';
 import * as api from '../lib/api.js';
 
@@ -73,6 +74,7 @@ export function MyBusiness({ id, data, reload, notify, unread = {} }) {
         {page && <a className="biz-link" href={page} target="_blank" rel="noopener noreferrer"><Icon name="globe" size={16} />{t('visitPage')}</a>}
       </div>
       <BizKpis data={data} businessId={current.id} />
+      <MentorCard business={current} data={data} />
 
       <div className="section-head"><h2>{t('myProducts')}</h2><button type="button" className="link-btn" onClick={() => go('/products')}>+ {t('addProducts')}</button></div>
       {!products ? <Spinner /> : mine.length === 0 ? (

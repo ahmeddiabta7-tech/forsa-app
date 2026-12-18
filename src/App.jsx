@@ -9,6 +9,7 @@ import { ChatPage, AgencyHome } from './pages/Chat.jsx';
 import { MakeHome, ManufacturerPage, CustomRequestPage, Inbox } from './pages/Make.jsx';
 import { Admin } from './pages/Admin.jsx';
 import { AdvisorChat } from './pages/Advisor.jsx';
+import { MentorPage } from './pages/Mentor.jsx';
 import { WebsiteBuilder, Storefront } from './pages/Website.jsx';
 import { ConnectGuide } from './pages/Connect.jsx';
 import { AdsPage } from './pages/Ads.jsx';
@@ -79,7 +80,7 @@ export default function App() {
   const [, sectionNow] = route.split('/');
   useEffect(() => {
     if (booting || !profile) return;
-    if (['home', 'orders', 'analytics', 'earnings', 'plan', 'business', 'products', 'services', 'make', 'inbox', 'advisor', 'website', 'connect', ''].includes(sectionNow || '')) loadData().catch(() => {});
+    if (['home', 'orders', 'analytics', 'earnings', 'plan', 'business', 'products', 'services', 'make', 'inbox', 'advisor', 'mentor', 'website', 'connect', ''].includes(sectionNow || '')) loadData().catch(() => {});
   }, [sectionNow, booting, profile?.id, loadData]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // New chat messages: check every 30 seconds (and when the screen changes).
@@ -137,6 +138,7 @@ export default function App() {
       }
       case 'inbox': screen = <Inbox bizId={b} data={data} unread={unread} />; break;
       case 'advisor': screen = <AdvisorChat bizId={b} data={data} />; break;
+      case 'mentor': screen = <MentorPage bizId={b} productId={route.split('/')[3]} data={data} notify={notify} />; break;
       case 'website': screen = <WebsiteBuilder bizId={b} data={data} notify={notify} />; break;
       case 'connect': screen = <ConnectGuide bizId={b} data={data} notify={notify} />; break;
       case 'ads': screen = <AdsPage sub={b} data={data} notify={notify} />; break;
@@ -150,7 +152,7 @@ export default function App() {
   const [, section] = route.split('/');
   const showNav = profile && profile.role !== 'agency' && !booting && !recovery && section !== 'admin' && section !== 's' && !LEGAL[route];
   const tabs = [['home', 'home', 'home'], ['products', 'grid', 'products'], ['orders', 'box', 'orders'], ['business', 'store', 'bizTab'], ['services', 'megaphone', 'services'], ['dashboard', 'chart', 'dashboard']];
-  const active = ['product', 'make'].includes(section) ? 'products' : ['inbox', 'advisor', 'website', 'connect'].includes(section) ? 'business' : ['chat', 'ads'].includes(section) ? 'services'
+  const active = ['product', 'make'].includes(section) ? 'products' : ['inbox', 'advisor', 'mentor', 'website', 'connect'].includes(section) ? 'business' : ['chat', 'ads'].includes(section) ? 'services'
     : section === 'analytics' ? 'business' : section === 'earnings' ? 'home' : tabs.some(([k]) => k === section) ? section : 'home';
 
   return (

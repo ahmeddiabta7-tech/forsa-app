@@ -23,6 +23,24 @@ export function AiText({ text }) {
   );
 }
 
+// 👍 / 👎 on an answer. The notes go to the nightly self-training.
+export function RateAnswer({ msg }) {
+  const { t } = useApp();
+  const [r, setR] = useState(msg.rating || 0);
+  const [ask, setAsk] = useState(false);
+  const [note, setNote] = useState('');
+  useEffect(() => { setR(msg.rating || 0); setAsk(false); }, [msg.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  async function send(v, text = '') { setR(v); try { await api.rateAnswer(msg.id, v, text); } catch { setR(msg.rating || 0); } }
+  return (
+    <div className="ai-rate">
+      <button type="button" className="chip" aria-pressed={r === 1} onClick={() => { setAsk(false); send(1); }}>👍 {t('rateHelp')}</button>
+      <button type="button" className="chip" aria-pressed={r === -1} onClick={() => { setAsk(true); send(-1); }}>👎 {t('rateNot')}</button>
+      {r !== 0 && !ask && <span className="muted small" role="status">{t('rateThanks')}</span>}
+      {ask && <form className="ai-ask" onSubmit={(e) => { e.preventDefault(); setAsk(false); send(-1, note); }}><input aria-label={t('rateWhy')} placeholder={t('rateWhy')} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} /><button type="submit" className="btn btn-ghost">{t('rateSend')}</button></form>}
+    </div>
+  );
+}
+
 // Shared state: messages for one business (or general), today's quota, asking, errors.
 function useAdvisor(businessId) {
   const { lang } = useApp();
@@ -87,9 +105,11 @@ export function AdvisorBox({ businessId }) {
         <div className="ai-answer">
           {lastQuestion && <p className="ai-q">{lastQuestion.body}</p>}
           <AiText text={lastAnswer.body} />
+          <RateAnswer msg={lastAnswer} />
         </div>
       ) : null}
       <AiNotice error={error} />
+      {businessId && <button type="button" className="btn btn-ghost block" onClick={() => go(`/mentor/${businessId}`)}>{t('mtTitle')}</button>}
       <button type="button" className="btn btn-primary block" onClick={() => ask('')} disabled={busy || left === 0}><Icon name="sparkle" size={18} /> {businessId ? t('aiGetAdvice') : t('aiGetAdviceAll')}</button>
       <div className="ai-quick plans" role="group">
         {['aiQ4', 'aiQ5'].map((k) => <button type="button" key={k} className="chip" onClick={() => ask(t(k))} disabled={busy || left === 0}>{t(k)}</button>)}
@@ -144,7 +164,7 @@ export function AdvisorChat({ bizId, data }) {
         ) : msgs.map((m) => (
           <div key={m.id} className={`msg${m.role === 'user' ? ' mine' : ' ai'}`}>
             {m.role !== 'user' && <span className="msg-who">{t('aiTitle')}{!businessId && m.business_id && bizName[m.business_id] ? ` · ${bizName[m.business_id]}` : ''}</span>}
-            {m.role === 'user' ? <p dir="auto">{m.body}</p> : <AiText text={m.body} />}
+            {m.role === 'user' ? <p dir="auto">{m.body}</p> : <><AiText text={m.body} /><RateAnswer msg={m} /></>}
             <span className="msg-time">{new Date(m.created_at).toLocaleTimeString(lang === 'ar' ? 'ar-EG' : 'en-GB', { hour: '2-digit', minute: '2-digit' })}</span>
           </div>
         ))}
