@@ -746,6 +746,16 @@ export async function saveWebsite(businessId, f) {
   demoSave(); return { ...w };
 }
 
+// "Delete my website": offline, link freed, everything cleared; approval kept so a new one can be built right away.
+export async function resetWebsite(businessId) {
+  if (live) return db.rpc('reset_website', { p_business: businessId });
+  const w = demo.websites.find((x) => x.business_id === businessId && x.owner_id === meId()) || fail('Website not found');
+  if (w.status !== 'approved') fail('Your website is not approved yet');
+  Object.assign(w, { published: false, slug: null, template: 'classic', style: {}, texts: {}, brand_name: '', about: '', color: 'black',
+    logo_url: '', cover_url: '', instagram: '', tiktok: '', facebook: '', items: [], updated_at: now() });
+  demoSave(); return { ...w };
+}
+
 export async function publishWebsite(businessId, on) {
   if (live) return db.rpc('publish_website', { p_business: businessId, p_on: on });
   const w = demo.websites.find((x) => x.business_id === businessId && x.owner_id === meId()) || fail('Website not found');

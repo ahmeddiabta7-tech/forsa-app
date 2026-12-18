@@ -2,6 +2,16 @@
 
 > Pending change requests from Advisor mode: see `REQUESTS.md`.
 
+## Version 2.4 — Dec 2026 (delete my website)
+- Website builder: new **Delete my website** section at the bottom. A sheet explains what happens and asks to confirm
+  ("Yes, delete my website" / "No, keep it"). Deleting: the website goes offline right away, its link name is freed
+  (anyone can take it), and design, words, products, logo/cover links and social links are cleared. The approval
+  stays, so the seller can build a new website right away (Ahmed's choice: no new request). Orders are not touched.
+- Database: `supabase/v1_25.sql` — `reset_website(business)`: owner only, approved websites only; not callable by
+  visitors. Tested on the local copy of the full schema (twice; other users and visitors are blocked).
+- Tested in demo mode: EN + AR, 390px + 360px — open/close the sheet, "No, keep it" changes nothing, delete, old link
+  shows "not available", orders unchanged, builder starts fresh; full app regression + templates; texts 977 = 977.
+
 ## Version 2.3 — Dec 2026 (ready website templates + editable words)
 - Website builder (My Business → My website): new **Ready templates** card on top with 4 ready store layouts —
   **Classic** (photo banner + headline, 3 trust points), **Minimal** (black & white, centred), **Elegant** (cream,

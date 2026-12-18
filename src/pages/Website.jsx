@@ -169,6 +169,7 @@ export function WebsiteBuilder({ bizId, data, notify }) {
   const [err, setErr] = useState({});
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState(false);
+  const [askDelete, setAskDelete] = useState(false);
   useEffect(() => { if (w && !f) setF(blank(w, business)); }, [w]); // eslint-disable-line react-hooks/exhaustive-deps
   const mine = useMemo(() => (prods.data || []).filter((p) => business?.product_ids.includes(p.id)), [prods.data, business]);
 
@@ -221,6 +222,15 @@ export function WebsiteBuilder({ bizId, data, notify }) {
       const m = er.message || '';
       setErr({ form: /taken/i.test(m) ? t('webSlugTaken') : m });
     } finally { setBusy(false); }
+  }
+  async function removeSite() {
+    setBusy(true);
+    try {
+      await api.resetWebsite(bizId);
+      setAskDelete(false); setErr({}); setF(null);
+      notify(t('webDeleted'));
+      sites.reload();
+    } catch (er) { setErr({ form: er.message }); setAskDelete(false); } finally { setBusy(false); }
   }
   const view = api.storeView({ ...f, slug: api.cleanSlug(f.slug) || 'your-store' }, mine, rates.data || []);
 
@@ -369,6 +379,24 @@ export function WebsiteBuilder({ bizId, data, notify }) {
           ? <Button block variant="ghost" onClick={() => save(false)} disabled={busy}>{t('webUnpublish')}</Button>
           : <Button block onClick={() => save(true)} disabled={busy}>{busy ? t('loading') : t('webPublish')}</Button>}
       </div>
+      <section className="card stack web-danger">
+        <h3>{t('webDeleteTitle')}</h3>
+        <p className="small muted">{t('webDeleteHint')}</p>
+        <button type="button" className="btn btn-ghost block danger-text" onClick={() => setAskDelete(true)} disabled={busy}><Icon name="trash" size={18} /> {t('webDeleteBtn')}</button>
+      </section>
+      <Sheet open={askDelete} onClose={() => !busy && setAskDelete(false)} title={t('webDeleteTitle')}>
+        <div className="stack">
+          <p>{t('webDeleteSure')}</p>
+          <ul className="plain-list small">
+            <li>{t('webDeleteP1')}</li>
+            <li>{t('webDeleteP2')}</li>
+            <li>{t('webDeleteP3')}</li>
+            <li>{t('webDeleteP4')}</li>
+          </ul>
+          <Button block variant="danger" onClick={removeSite} disabled={busy}>{busy ? t('loading') : t('webDeleteYes')}</Button>
+          <Button block variant="ghost" onClick={() => setAskDelete(false)} disabled={busy}>{t('webDeleteNo')}</Button>
+        </div>
+      </Sheet>
       <Sheet open={preview} onClose={() => setPreview(false)} title={t('webPreview')}>
         <div className="preview-full"><StoreView store={view} preview /></div>
       </Sheet>
