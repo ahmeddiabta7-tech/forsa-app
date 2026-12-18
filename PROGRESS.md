@@ -10,7 +10,7 @@
 - Database: `supabase/v1_25.sql` — `reset_website(business)`: owner only, approved websites only; not callable by
   visitors. Tested on the local copy of the full schema (twice; other users and visitors are blocked).
 - Tested in demo mode: EN + AR, 390px + 360px — open/close the sheet, "No, keep it" changes nothing, delete, old link
-  shows "not available", orders unchanged, builder starts fresh; full app regression + templates; texts 977 = 977.
+  shows "not available", orders unchanged, builder starts fresh; full app regression + templates; texts 976 = 976.
 
 ## Version 2.3 — Dec 2026 (ready website templates + editable words)
 - Website builder (My Business → My website): new **Ready templates** card on top with 4 ready store layouts —
